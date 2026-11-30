@@ -21,6 +21,7 @@ export function TileFace({ tile, structureKind }: TileFaceProps) {
       {tile.deposit && <Ore kind={tile.deposit.kind} />}
       {tile.tree && <TreeMark />}
       {structureKind === 'command-center' && <CommandCenterMark />}
+      {structureKind === 'chest' && <ChestMark />}
     </>
   )
 }
@@ -44,6 +45,16 @@ function TreeMark() {
       <circle cx="12" cy="12" r="5.2" fill="#2f8a46" />
       <circle cx="19" cy="15" r="3.6" fill="#0e3f1e" />
       <rect x="14.4" y="20" width="3.2" height="6" rx="1" fill="#6b4428" />
+    </svg>
+  )
+}
+
+function ChestMark() {
+  return (
+    <svg className="mark mark-chest" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M5 13h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V13z" fill="#8a5424" />
+      <path d="M5 13c0-4 4.5-7 11-7s11 3 11 7H5z" fill="#c48645" />
+      <rect x="14" y="16" width="4" height="4" rx="0.6" fill="#f2b544" />
     </svg>
   )
 }

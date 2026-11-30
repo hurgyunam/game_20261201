@@ -16,7 +16,7 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center'
+export type StructureKind = 'command-center' | 'chest'
 
 export interface Structure {
   id: string

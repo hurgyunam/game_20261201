@@ -1,22 +1,35 @@
+import type { ItemId } from './items'
+import { ITEM_LABEL, ITEM_ORDER } from './items'
+import type { StructureKind } from './world'
+
 /** 건설이 가능한 거리(칸). 필요한 자원이 있는 저장소 중심에서 이 원 밖이면 건설 자체가 되지 않는다. */
 export const CONSTRUCTION_RADIUS = 5
 
 export interface StorageStack {
-  id: string
+  id: ItemId
   name: string
   count: number
 }
 
+/** 한 건물의 보관함. 다른 저장소와 배열을 공유하지 않는다. */
 export interface Storage {
   id: string
   name: string
   stacks: StorageStack[]
 }
 
-export const COMMAND_CENTER_STORAGE: Storage = {
-  id: 'command-center',
-  name: '커맨드 센터',
-  stacks: [],
+export function isItemStorage(kind: StructureKind): boolean {
+  return kind === 'command-center' || kind === 'chest'
+}
+
+export function stacksFrom(counts: Partial<Record<ItemId, number>>): StorageStack[] {
+  const stacks: StorageStack[] = []
+  for (const id of ITEM_ORDER) {
+    const count = counts[id] ?? 0
+    if (count <= 0) continue
+    stacks.push({ id, name: ITEM_LABEL[id], count })
+  }
+  return stacks
 }
 
 export function canConstructNear(

@@ -4,30 +4,29 @@ import { GameScreen } from './components/GameScreen'
 import { Hud } from './components/Hud'
 import { StoragePopup } from './components/StoragePopup'
 import type { MenuTab } from './game/menus'
-import { COMMAND_CENTER_STORAGE } from './game/storage'
-import { createWorld, initialCamera } from './game/world'
+import { startGame } from './game/start'
+import { initialCamera } from './game/world'
 
 export default function App() {
-  const [world] = useState(createWorld)
-  const [camera, setCamera] = useState(() => initialCamera(world))
+  const [started] = useState(startGame)
+  const [camera, setCamera] = useState(() => initialCamera(started.world))
   const [menu, setMenu] = useState<MenuTab>('build')
-  const [storageOpen, setStorageOpen] = useState(false)
-  const closeStorage = useCallback(() => setStorageOpen(false), [])
+  const [openStorageId, setOpenStorageId] = useState<string | null>(null)
+  const closeStorage = useCallback(() => setOpenStorageId(null), [])
+  const openStorage = openStorageId ? started.storages[openStorageId] : undefined
 
   return (
     <div className="stage">
       <div className="phone">
         <Hud />
         <GameScreen
-          world={world}
+          world={started.world}
           camera={camera}
           onCameraChange={setCamera}
-          onOpenCommandCenter={() => setStorageOpen(true)}
+          onOpenStorage={setOpenStorageId}
         />
-        <BottomNavigator tab={menu} onTabChange={setMenu} world={world} camera={camera} />
-        {storageOpen && (
-          <StoragePopup storage={COMMAND_CENTER_STORAGE} onClose={closeStorage} />
-        )}
+        <BottomNavigator tab={menu} onTabChange={setMenu} world={started.world} camera={camera} />
+        {openStorage && <StoragePopup storage={openStorage} onClose={closeStorage} />}
       </div>
     </div>
   )

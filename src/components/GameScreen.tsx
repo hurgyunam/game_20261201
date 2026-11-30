@@ -7,7 +7,7 @@ interface GameScreenProps {
   world: World
   camera: Camera
   onCameraChange: (camera: Camera) => void
-  onOpenCommandCenter: () => void
+  onOpenStorage: (storageId: string) => void
 }
 
 interface Drag {
@@ -16,12 +16,12 @@ interface Drag {
   startY: number
   origin: Camera
   moved: boolean
-  command: boolean
+  storageId: string | null
 }
 
 const TAP_SLOP_PX = 8
 
-export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter }: GameScreenProps) {
+export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: GameScreenProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
   const panRef = useRef({ x: 0, y: 0 })
@@ -60,7 +60,7 @@ export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter 
       startY: event.clientY,
       origin: camera,
       moved: false,
-      command: target instanceof Element && target.closest('[data-structure="command-center"]') !== null,
+      storageId: storageIdFrom(target),
     }
     panRef.current = { x: 0, y: 0 }
   }
@@ -108,7 +108,7 @@ export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter 
 
     if (!drag.moved) {
       setPan({ x: 0, y: 0 })
-      if (allowTap && drag.command) onOpenCommandCenter()
+      if (allowTap && drag.storageId) onOpenStorage(drag.storageId)
       return
     }
 
@@ -151,7 +151,7 @@ export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter 
           y={y}
           tile={tile}
           structure={anchorStructure(world, x, y)}
-          onOpenCommandCenter={onOpenCommandCenter}
+          onOpenStorage={onOpenStorage}
         />,
       )
     }
@@ -188,6 +188,12 @@ export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter 
       </div>
     </main>
   )
+}
+
+function storageIdFrom(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null
+  const id = target.closest('[data-storage-id]')?.getAttribute('data-storage-id')
+  return id || null
 }
 
 function clamp(value: number, min: number, max: number) {

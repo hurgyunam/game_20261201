@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react'
+import { isItemStorage } from '../game/storage'
 import type { Structure, WorldTile } from '../game/world'
 import { TileFace } from './TileFace'
 
@@ -7,32 +8,35 @@ interface TileViewProps {
   y: number
   tile: WorldTile
   structure: Structure | null
-  onOpenCommandCenter?: () => void
+  onOpenStorage?: (storageId: string) => void
 }
 
-export function TileView({ x, y, tile, structure, onOpenCommandCenter }: TileViewProps) {
+export function TileView({ x, y, tile, structure, onOpenStorage }: TileViewProps) {
   const shade = (x + y) % 2 === 0 ? 'a' : 'b'
-  const command = structure?.kind === 'command-center'
   const className = [
     'tile',
     `tile-${tile.floor}`,
     `tile-${shade}`,
-    command ? 'has-command' : '',
+    structure?.kind === 'command-center' ? 'has-command' : '',
+    structure?.kind === 'chest' ? 'has-chest' : '',
   ]
     .filter(Boolean)
     .join(' ')
 
-  const face = <TileFace tile={tile} structureKind={command ? 'command-center' : null} />
+  const face = <TileFace tile={tile} structureKind={structure?.kind ?? null} />
+  const storageId = structure && isItemStorage(structure.kind) ? structure.id : null
 
-  if (command && onOpenCommandCenter) {
+  if (storageId && onOpenStorage) {
+    const open = () => onOpenStorage(storageId)
     return (
       <button
         type="button"
         className={`${className} tile-button`}
-        data-structure="command-center"
+        data-storage-id={storageId}
         data-floor={tile.floor}
-        aria-label="커맨드 센터, 보관함 열기"
-        onClick={(event) => openFromKeyboard(event, onOpenCommandCenter)}
+        data-structure={structure?.kind ?? ''}
+        aria-label={`${structure?.name ?? '보관함'}, 보관함 열기`}
+        onClick={(event) => openFromKeyboard(event, open)}
       >
         {face}
       </button>

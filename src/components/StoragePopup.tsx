@@ -35,19 +35,24 @@ export function StoragePopup({ storage, onClose }: StoragePopupProps) {
             닫기
           </button>
         </div>
-        <p className="popup-note">이 건물에 있는 항목만 표시됩니다.</p>
-        {storage.stacks.length === 0 ? (
-          <p className="popup-empty">저장된 항목이 없습니다.</p>
-        ) : (
-          <ul className="storage-list">
-            {storage.stacks.map((stack) => (
-              <li key={stack.id} className="storage-row">
-                <span>{stack.name}</span>
-                <span className="storage-count">{stack.count}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="popup-body">
+          <p className="popup-note">이 건물에 있는 항목만 표시됩니다.</p>
+          {storage.stacks.length === 0 ? (
+            <p className="popup-empty">저장된 항목이 없습니다.</p>
+          ) : (
+            <ul className="storage-list">
+              {storage.stacks.map((stack) => (
+                <li key={stack.id} className="storage-row">
+                  <span className="storage-label">
+                    <i className={`storage-swatch swatch-${stack.id}`} aria-hidden="true" />
+                    {stack.name}
+                  </span>
+                  <span className="storage-count">{stack.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   )
