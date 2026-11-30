@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react'
 import { MENU_TABS, type MenuTab } from '../game/menus'
+import type { Camera, World } from '../game/world'
 import { BuildMenu } from './BuildMenu'
 import { CraftMenu } from './CraftMenu'
 import { MapMenu } from './MapMenu'
@@ -7,9 +8,11 @@ import { MapMenu } from './MapMenu'
 interface BottomNavigatorProps {
   tab: MenuTab
   onTabChange: (tab: MenuTab) => void
+  world: World
+  camera: Camera
 }
 
-export function BottomNavigator({ tab, onTabChange }: BottomNavigatorProps) {
+export function BottomNavigator({ tab, onTabChange, world, camera }: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
@@ -33,7 +36,7 @@ export function BottomNavigator({ tab, onTabChange }: BottomNavigatorProps) {
       >
         {tab === 'build' && <BuildMenu />}
         {tab === 'craft' && <CraftMenu />}
-        {tab === 'map' && <MapMenu />}
+        {tab === 'map' && <MapMenu world={world} camera={camera} />}
       </div>
       <div className="tab-bar" role="tablist" onKeyDown={moveTab}>
         {MENU_TABS.map((item, index) => {

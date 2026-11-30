@@ -1,51 +1,63 @@
-import { MAP_OVERVIEW_TILES, VIEWPORT_ORIGIN, VIEWPORT_TILES } from '../game/layout'
-import { previewTerrain } from '../game/previewMap'
+import { MAP_OVERVIEW_TILES, VIEWPORT_TILES } from '../game/layout'
+import { anchorStructure, mapWindowOrigin, type Camera, type World } from '../game/world'
 import { CONSTRUCTION_RADIUS } from '../game/storage'
+import { TileView } from './TileView'
 
-const commandX = VIEWPORT_ORIGIN + Math.floor(VIEWPORT_TILES / 2)
-const commandY = VIEWPORT_ORIGIN + Math.floor(VIEWPORT_TILES / 2)
+interface MapMenuProps {
+  world: World
+  camera: Camera
+}
 
-export function MapMenu() {
-  const cells = Array.from({ length: MAP_OVERVIEW_TILES * MAP_OVERVIEW_TILES }, (_, index) => {
-    const x = index % MAP_OVERVIEW_TILES
-    const y = Math.floor(index / MAP_OVERVIEW_TILES)
-    const terrain = previewTerrain(x, y)
-    const shade = (x + y) % 2 === 0 ? 'a' : 'b'
-    const command = x === commandX && y === commandY
-    return { index, terrain, shade, command }
-  })
+export function MapMenu({ world, camera }: MapMenuProps) {
+  const origin = mapWindowOrigin(camera, world.size)
+  const command = world.structures.find((structure) => structure.kind === 'command-center')
+  const cells = []
+
+  for (let y = 0; y < MAP_OVERVIEW_TILES; y++) {
+    for (let x = 0; x < MAP_OVERVIEW_TILES; x++) {
+      const wx = origin.x + x
+      const wy = origin.y + y
+      const tile = world.tiles[wy * world.size + wx]
+      cells.push(
+        <TileView
+          key={`${wx}:${wy}`}
+          x={wx}
+          y={wy}
+          tile={tile}
+          structure={anchorStructure(world, wx, wy)}
+        />,
+      )
+    }
+  }
 
   return (
     <div className="map-menu">
       <div
         className="map-board"
         role="img"
-        aria-label="주변 지도. 금색 테두리는 지금 보이는 화면, 가운데 점은 커맨드 센터, 점선 원 안에서만 그 자원으로 건설할 수 있다"
+        aria-label="주변 지도. 금색 테두리는 지금 보이는 화면이고, 점선 원 안은 커맨드 센터 자원으로 건설할 수 있는 범위다"
         style={{
           gridTemplateColumns: `repeat(${MAP_OVERVIEW_TILES}, 1fr)`,
           gridTemplateRows: `repeat(${MAP_OVERVIEW_TILES}, 1fr)`,
         }}
       >
-        {cells.map((cell) => (
+        {cells}
+        {command && (
           <div
-            key={cell.index}
-            className={`tile tile-${cell.terrain} tile-${cell.shade}${cell.command ? ' map-command' : ''}`}
+            className="map-range"
+            style={{
+              left: `${((command.x + command.w / 2 - CONSTRUCTION_RADIUS - origin.x) / MAP_OVERVIEW_TILES) * 100}%`,
+              top: `${((command.y + command.h / 2 - CONSTRUCTION_RADIUS - origin.y) / MAP_OVERVIEW_TILES) * 100}%`,
+              width: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
+              height: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
+            }}
           />
-        ))}
-        <div
-          className="map-range"
-          style={{
-            left: `${((commandX + 0.5 - CONSTRUCTION_RADIUS) / MAP_OVERVIEW_TILES) * 100}%`,
-            top: `${((commandY + 0.5 - CONSTRUCTION_RADIUS) / MAP_OVERVIEW_TILES) * 100}%`,
-            width: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
-            height: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
-          }}
-        />
+        )}
         <div
           className="map-view-frame"
           style={{
-            left: `${(VIEWPORT_ORIGIN / MAP_OVERVIEW_TILES) * 100}%`,
-            top: `${(VIEWPORT_ORIGIN / MAP_OVERVIEW_TILES) * 100}%`,
+            left: `${((camera.x - origin.x) / MAP_OVERVIEW_TILES) * 100}%`,
+            top: `${((camera.y - origin.y) / MAP_OVERVIEW_TILES) * 100}%`,
             width: `${(VIEWPORT_TILES / MAP_OVERVIEW_TILES) * 100}%`,
             height: `${(VIEWPORT_TILES / MAP_OVERVIEW_TILES) * 100}%`,
           }}

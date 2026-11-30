@@ -1,51 +1,195 @@
-import { VIEWPORT_ORIGIN, VIEWPORT_TILES } from '../game/layout'
-import { previewTerrain } from '../game/previewMap'
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { VIEWPORT_TILES } from '../game/layout'
+import { anchorStructure, clampCamera, type Camera, type World } from '../game/world'
+import { TileView } from './TileView'
 
 interface GameScreenProps {
+  world: World
+  camera: Camera
+  onCameraChange: (camera: Camera) => void
   onOpenCommandCenter: () => void
 }
 
-const commandX = VIEWPORT_ORIGIN + Math.floor(VIEWPORT_TILES / 2)
-const commandY = VIEWPORT_ORIGIN + Math.floor(VIEWPORT_TILES / 2)
+interface Drag {
+  pointerId: number
+  startX: number
+  startY: number
+  origin: Camera
+  moved: boolean
+  command: boolean
+}
 
-export function GameScreen({ onOpenCommandCenter }: GameScreenProps) {
-  const tiles = Array.from({ length: VIEWPORT_TILES * VIEWPORT_TILES }, (_, index) => {
-    const x = (index % VIEWPORT_TILES) + VIEWPORT_ORIGIN
-    const y = Math.floor(index / VIEWPORT_TILES) + VIEWPORT_ORIGIN
-    const terrain = previewTerrain(x, y)
-    const shade = (x + y) % 2 === 0 ? 'a' : 'b'
-    return { index, terrain, shade, command: x === commandX && y === commandY }
-  })
+const TAP_SLOP_PX = 8
+
+export function GameScreen({ world, camera, onCameraChange, onOpenCommandCenter }: GameScreenProps) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const panRef = useRef({ x: 0, y: 0 })
+  const tilePxRef = useRef(0)
+  const [tilePx, setTilePx] = useState(0)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [panning, setPanning] = useState(false)
+
+  useLayoutEffect(() => {
+    const element = viewportRef.current
+    if (!element) return
+
+    const measure = () => {
+      const next = element.clientWidth / VIEWPORT_TILES
+      tilePxRef.current = next
+      setTilePx((prev) => (Math.abs(prev - next) < 0.2 ? prev : next))
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // 포인터가 이미 끝났거나 캡처를 지원하지 않으면 요소 위 이동만 따라간다.
+    }
+    const target = event.target
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origin: camera,
+      moved: false,
+      command: target instanceof Element && target.closest('[data-structure="command-center"]') !== null,
+    }
+    panRef.current = { x: 0, y: 0 }
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (!drag.moved) {
+      if (dx * dx + dy * dy < TAP_SLOP_PX * TAP_SLOP_PX) return
+      drag.moved = true
+      setPanning(true)
+    }
+
+    applyPan(drag, dx, dy)
+  }
+
+  function applyPan(drag: Drag, dx: number, dy: number) {
+    const size = tilePxRef.current
+    if (size <= 0) return
+    const max = world.size - VIEWPORT_TILES
+    const next = {
+      x: clamp(dx, (drag.origin.x - max) * size, drag.origin.x * size),
+      y: clamp(dy, (drag.origin.y - max) * size, drag.origin.y * size),
+    }
+    panRef.current = next
+    setPan(next)
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    finishDrag(event, true)
+  }
+
+  function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    finishDrag(event, false)
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLDivElement>, allowTap: boolean) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    dragRef.current = null
+    setPanning(false)
+
+    if (!drag.moved) {
+      setPan({ x: 0, y: 0 })
+      if (allowTap && drag.command) onOpenCommandCenter()
+      return
+    }
+
+    applyPan(drag, event.clientX - drag.startX, event.clientY - drag.startY)
+    const size = tilePxRef.current
+    const moved = panRef.current
+    panRef.current = { x: 0, y: 0 }
+    setPan({ x: 0, y: 0 })
+    if (size <= 0) return
+
+    const next = clampCamera(
+      {
+        x: drag.origin.x - moved.x / size,
+        y: drag.origin.y - moved.y / size,
+      },
+      world.size,
+    )
+    if (next.x !== drag.origin.x || next.y !== drag.origin.y) onCameraChange(next)
+  }
+
+  const shiftX = tilePx > 0 ? pan.x / tilePx : 0
+  const shiftY = tilePx > 0 ? pan.y / tilePx : 0
+  const left = camera.x - shiftX
+  const top = camera.y - shiftY
+  const x0 = clamp(Math.floor(left) - 1, 0, world.size)
+  const y0 = clamp(Math.floor(top) - 1, 0, world.size)
+  const x1 = clamp(Math.ceil(left + VIEWPORT_TILES) + 1, 0, world.size)
+  const y1 = clamp(Math.ceil(top + VIEWPORT_TILES) + 1, 0, world.size)
+  const columns = x1 - x0
+  const rows = y1 - y0
+
+  const tiles = []
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const tile = world.tiles[y * world.size + x]
+      tiles.push(
+        <TileView
+          key={`${x}:${y}`}
+          x={x}
+          y={y}
+          tile={tile}
+          structure={anchorStructure(world, x, y)}
+          onOpenCommandCenter={onOpenCommandCenter}
+        />,
+      )
+    }
+  }
+
+  const tx = pan.x - (camera.x - x0) * tilePx
+  const ty = pan.y - (camera.y - y0) * tilePx
 
   return (
-    <main className="game-screen" aria-label={`${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면`}>
+    <main className="game-screen" aria-label={`${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`}>
       <div
-        className="board"
-        style={{
-          ['--viewport-tiles' as string]: VIEWPORT_TILES,
-          gridTemplateColumns: `repeat(${VIEWPORT_TILES}, var(--tile-size))`,
-          gridTemplateRows: `repeat(${VIEWPORT_TILES}, var(--tile-size))`,
-        }}
+        ref={viewportRef}
+        className={panning ? 'viewport is-panning' : 'viewport'}
+        style={{ ['--viewport-tiles' as string]: VIEWPORT_TILES }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
       >
-        {tiles.map((tile) =>
-          tile.command ? (
-            <button
-              key={tile.index}
-              type="button"
-              className={`tile tile-button tile-${tile.terrain} tile-${tile.shade}`}
-              aria-label="커맨드 센터, 보관함 열기"
-              onClick={onOpenCommandCenter}
-            >
-              <span className="command-mark" />
-            </button>
-          ) : (
-            <div
-              key={tile.index}
-              className={`tile tile-${tile.terrain} tile-${tile.shade}`}
-            />
-          ),
+        {tilePx > 0 && columns > 0 && rows > 0 && (
+          <div
+            className="board"
+            style={{
+              width: columns * tilePx,
+              height: rows * tilePx,
+              transform: `translate3d(${tx}px, ${ty}px, 0)`,
+              gridTemplateColumns: `repeat(${columns}, ${tilePx}px)`,
+              gridTemplateRows: `repeat(${rows}, ${tilePx}px)`,
+            }}
+          >
+            {tiles}
+          </div>
         )}
       </div>
     </main>
   )
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
 }
