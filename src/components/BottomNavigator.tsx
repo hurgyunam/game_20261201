@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent } from 'react'
 import { MENU_TABS, type MenuTab } from '../game/menus'
 import { BuildMenu } from './BuildMenu'
 import { CraftMenu } from './CraftMenu'
+import { MapMenu } from './MapMenu'
 
 interface BottomNavigatorProps {
   tab: MenuTab
@@ -30,7 +31,9 @@ export function BottomNavigator({ tab, onTabChange }: BottomNavigatorProps) {
         role="tabpanel"
         aria-labelledby={`menu-tab-${tab}`}
       >
-        {tab === 'build' ? <BuildMenu /> : <CraftMenu />}
+        {tab === 'build' && <BuildMenu />}
+        {tab === 'craft' && <CraftMenu />}
+        {tab === 'map' && <MapMenu />}
       </div>
       <div className="tab-bar" role="tablist" onKeyDown={moveTab}>
         {MENU_TABS.map((item, index) => {

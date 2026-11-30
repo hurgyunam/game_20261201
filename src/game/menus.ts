@@ -1,6 +1,7 @@
 export const MENU_TABS = [
   { id: 'build', label: '건설' },
   { id: 'craft', label: '조합' },
+  { id: 'map', label: '지도' },
 ] as const
 
 export type MenuTab = (typeof MENU_TABS)[number]['id']
