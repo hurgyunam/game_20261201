@@ -1,0 +1,70 @@
+import type { MenuIconName } from '../game/menus'
+
+interface MenuIconProps {
+  name: MenuIconName
+}
+
+export function MenuIcon({ name }: MenuIconProps) {
+  return (
+    <svg className="menu-icon" viewBox="0 0 32 32" aria-hidden="true">
+      {paths(name)}
+    </svg>
+  )
+}
+
+function paths(name: MenuIconName) {
+  switch (name) {
+    case 'miner':
+      return (
+        <>
+          <rect x="13" y="6" width="6" height="16" rx="1.5" fill="#8d98a3" />
+          <path d="M8 20h16l-2 6H10l-2-6z" fill="#d7dee6" />
+          <path d="M10 22h12" stroke="#5d6974" strokeWidth="1.2" />
+          <circle cx="16" cy="8" r="2" fill="#f2b544" />
+        </>
+      )
+    case 'furnace':
+      return (
+        <>
+          <rect x="6" y="10" width="20" height="16" rx="2" fill="#5c463c" />
+          <rect x="9" y="14" width="14" height="8" rx="1" fill="#1c1412" />
+          <path d="M13 20c0-3 2-3 2-5 2 2 4 2 4 5a3 3 0 0 1-6 0z" fill="#f27a3a" />
+          <rect x="8" y="7" width="16" height="4" rx="1" fill="#7a6256" />
+        </>
+      )
+    case 'conveyor':
+      return (
+        <>
+          <rect x="4" y="12" width="24" height="8" rx="2" fill="#8a6238" />
+          <circle cx="9" cy="16" r="2" fill="#e6d2b5" />
+          <circle cx="16" cy="16" r="2" fill="#e6d2b5" />
+          <circle cx="23" cy="16" r="2" fill="#e6d2b5" />
+          <path d="M7 11h14l-2-3h-8l-4 3z" fill="#c4a574" />
+        </>
+      )
+    case 'chest':
+      return (
+        <>
+          <path d="M6 12h20v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V12z" fill="#a56b32" />
+          <path d="M6 12c0-4 4-6 10-6s10 2 10 6H6z" fill="#c48645" />
+          <rect x="14" y="15" width="4" height="4" rx="0.6" fill="#f2b544" />
+        </>
+      )
+    case 'iron-plate':
+      return (
+        <>
+          <rect x="7" y="16" width="18" height="6" rx="1" fill="#9aa3ad" />
+          <rect x="8" y="11" width="18" height="6" rx="1" fill="#c5ced6" />
+          <rect x="6" y="7" width="18" height="6" rx="1" fill="#e7eef3" />
+        </>
+      )
+    case 'copper-plate':
+      return (
+        <>
+          <rect x="7" y="16" width="18" height="6" rx="1" fill="#a85a32" />
+          <rect x="8" y="11" width="18" height="6" rx="1" fill="#d4894e" />
+          <rect x="6" y="7" width="18" height="6" rx="1" fill="#f0b07a" />
+        </>
+      )
+  }
+}

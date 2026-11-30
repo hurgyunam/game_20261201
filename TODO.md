@@ -4,9 +4,9 @@
 
 ## 1. 프로젝트·화면
 
-- [ ] React + TypeScript 프로젝트 초기화 (Vite). 모바일 세로 화면 기준 레이아웃·타일 크기 설정
-- [ ] 화면 골격: HUD / 게임화면 / BottomNavigator 3단 구성
-- [ ] BottomNavigator에 건설·조합 메뉴 탭 구조 연결
+- [x] React + TypeScript 프로젝트 초기화 (Vite). 모바일 세로 화면 기준 레이아웃·타일 크기 설정
+- [x] 화면 골격: HUD / 게임화면 / BottomNavigator 3단 구성
+- [x] BottomNavigator에 건설·조합 메뉴 탭 구조 연결
 
 ## 2. 맵
 
