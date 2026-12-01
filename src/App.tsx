@@ -4,6 +4,7 @@ import { GameScreen } from './components/GameScreen'
 import { Hud } from './components/Hud'
 import { StoragePopup } from './components/StoragePopup'
 import { MINER_PLAN, clampPlacement, commitPlacement, suggestPlacement, type Placement } from './game/build'
+import { craft, type Recipe } from './game/craft'
 import type { MenuTab } from './game/menus'
 import { startGame } from './game/start'
 import { initialCamera } from './game/world'
@@ -13,8 +14,10 @@ export default function App() {
   const [camera, setCamera] = useState(() => initialCamera(game.world))
   const [menu, setMenu] = useState<MenuTab>('build')
   const [openStorageId, setOpenStorageId] = useState<string | null>(null)
+  const [selectedStorageId, setSelectedStorageId] = useState<string | null>(null)
   const [placement, setPlacement] = useState<Placement | null>(null)
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
+  const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
 
   useEffect(() => {
     if (!placement) return
@@ -24,6 +27,22 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [placement])
+
+  function openStorageBox(storageId: string) {
+    setSelectedStorageId(storageId)
+    setOpenStorageId(storageId)
+  }
+
+  function craftRecipe(recipe: Recipe) {
+    setGame((current) => {
+      if (!selectedStorageId) return current
+      const storage = current.storages[selectedStorageId]
+      if (!storage) return current
+      const next = craft(storage, recipe)
+      if (!next) return current
+      return { ...current, storages: { ...current.storages, [selectedStorageId]: next } }
+    })
+  }
 
   function selectMiner() {
     setOpenStorageId(null)
@@ -54,7 +73,7 @@ export default function App() {
           camera={camera}
           placement={placement}
           onCameraChange={setCamera}
-          onOpenStorage={setOpenStorageId}
+          onOpenStorage={openStorageBox}
           onMovePlacement={movePlacement}
           onConfirmPlacement={confirmPlacement}
           onCancelPlacement={() => setPlacement(null)}
@@ -66,6 +85,8 @@ export default function App() {
           camera={camera}
           placingMiner={placement !== null}
           onSelectMiner={selectMiner}
+          craftStorage={craftStorage}
+          onCraft={craftRecipe}
         />
         {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
       </div>

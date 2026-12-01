@@ -1,6 +1,8 @@
 import { useRef, type KeyboardEvent } from 'react'
 import { MENU_TABS, type MenuTab } from '../game/menus'
 import type { Camera, World } from '../game/world'
+import type { Recipe } from '../game/craft'
+import type { Storage } from '../game/storage'
 import { BuildMenu } from './BuildMenu'
 import { CraftMenu } from './CraftMenu'
 import { MapMenu } from './MapMenu'
@@ -12,6 +14,8 @@ interface BottomNavigatorProps {
   camera: Camera
   placingMiner: boolean
   onSelectMiner: () => void
+  craftStorage: Storage | null
+  onCraft: (recipe: Recipe) => void
 }
 
 export function BottomNavigator({
@@ -21,6 +25,8 @@ export function BottomNavigator({
   camera,
   placingMiner,
   onSelectMiner,
+  craftStorage,
+  onCraft,
 }: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
@@ -44,7 +50,7 @@ export function BottomNavigator({
         aria-labelledby={`menu-tab-${tab}`}
       >
         {tab === 'build' && <BuildMenu placingMiner={placingMiner} onSelectMiner={onSelectMiner} />}
-        {tab === 'craft' && <CraftMenu />}
+        {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
         {tab === 'map' && <MapMenu world={world} camera={camera} />}
       </div>
       <div className="tab-bar" role="tablist" onKeyDown={moveTab}>

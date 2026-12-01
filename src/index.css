@@ -359,6 +359,24 @@ button {
   outline-offset: 2px;
 }
 
+.menu-card:disabled {
+  opacity: 0.38;
+  cursor: default;
+  color: inherit;
+}
+
+.craft-source {
+  margin: 0;
+  padding: 10px 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.craft-menu .menu-grid {
+  padding-top: 8px;
+}
+
 .menu-icon {
   width: 28px;
   height: 28px;
