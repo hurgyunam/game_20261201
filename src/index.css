@@ -154,6 +154,105 @@ button {
   box-shadow: inset 0 0 0 2px #c48645;
 }
 
+.structure {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.structure-miner .mark-miner,
+.placement-ghost .mark-miner {
+  inset: 7%;
+}
+
+.placement-ghost {
+  position: absolute;
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+  border-radius: 8px;
+  background: rgba(242, 181, 68, 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.placement-ghost.is-blocked {
+  background: rgba(225, 91, 74, 0.24);
+  box-shadow: inset 0 0 0 2px #e15b4a;
+}
+
+.placement-ghost .mark {
+  opacity: 0.8;
+}
+
+.placement-actions {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.placement-actions.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+  flex-direction: column-reverse;
+}
+
+.placement-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.placement-action {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.placement-action.cancel {
+  background: #a33b2c;
+  color: #fff;
+}
+
+.placement-action.confirm {
+  background: #2f8a46;
+  color: #fff;
+}
+
+.placement-action.confirm[aria-disabled='true'] {
+  background: #2c3330;
+  color: #93a79a;
+  cursor: not-allowed;
+}
+
+.placement-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.placement-hint {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(8, 10, 9, 0.86);
+  color: #ffd7cf;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .mark-chest {
   inset: 12%;
 }
@@ -196,6 +295,10 @@ button {
 
 .tile-stone.tile-b {
   background: #626b68;
+}
+
+.tile.has-miner {
+  background-image: linear-gradient(rgba(232, 238, 242, 0.16), rgba(232, 238, 242, 0.16));
 }
 
 .bottom-nav {
@@ -244,6 +347,11 @@ button {
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
+}
+
+.menu-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .menu-card:focus-visible {
@@ -308,7 +416,11 @@ button {
 
 .map-view-frame {
   border: 1px solid var(--accent);
-  z-index: 1;
+  z-index: 3;
+}
+
+.build-range {
+  background: rgba(242, 181, 68, 0.08);
 }
 
 .map-range {

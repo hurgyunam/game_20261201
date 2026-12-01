@@ -16,7 +16,7 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center' | 'chest'
+export type StructureKind = 'command-center' | 'chest' | 'miner'
 
 export interface Structure {
   id: string
@@ -100,10 +100,15 @@ export function createWorld(seed = WORLD_SEED): World {
   return { size, tiles, structures: [command] }
 }
 
+export function structureAt(world: World, x: number, y: number): Structure | null {
+  if (x < 0 || y < 0 || x >= world.size || y >= world.size) return null
+  const id = world.tiles[y * world.size + x]?.structureId
+  if (!id) return null
+  return world.structures.find((item) => item.id === id) ?? null
+}
+
 export function anchorStructure(world: World, x: number, y: number): Structure | null {
-  const tile = world.tiles[y * world.size + x]
-  if (!tile?.structureId) return null
-  const structure = world.structures.find((item) => item.id === tile.structureId)
+  const structure = structureAt(world, x, y)
   if (!structure || structure.x !== x || structure.y !== y) return null
   return structure
 }

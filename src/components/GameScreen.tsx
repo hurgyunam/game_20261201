@@ -1,13 +1,22 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { MINER_PLAN, fundableStructures, placementBlock, type Placement } from '../game/build'
 import { VIEWPORT_TILES } from '../game/layout'
-import { anchorStructure, clampCamera, type Camera, type World } from '../game/world'
+import { CONSTRUCTION_RADIUS, type Storage } from '../game/storage'
+import { clampCamera, structureAt, type Camera, type World } from '../game/world'
+import { PlacementGhost } from './PlacementGhost'
+import { StructureLayer } from './StructureLayer'
 import { TileView } from './TileView'
 
 interface GameScreenProps {
   world: World
+  storages: Record<string, Storage>
   camera: Camera
+  placement: Placement | null
   onCameraChange: (camera: Camera) => void
   onOpenStorage: (storageId: string) => void
+  onMovePlacement: (x: number, y: number) => void
+  onConfirmPlacement: () => void
+  onCancelPlacement: () => void
 }
 
 interface Drag {
@@ -20,8 +29,19 @@ interface Drag {
 }
 
 const TAP_SLOP_PX = 8
+const ACTION_BAND_PX = 76
 
-export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: GameScreenProps) {
+export function GameScreen({
+  world,
+  storages,
+  camera,
+  placement,
+  onCameraChange,
+  onOpenStorage,
+  onMovePlacement,
+  onConfirmPlacement,
+  onCancelPlacement,
+}: GameScreenProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
   const panRef = useRef({ x: 0, y: 0 })
@@ -47,7 +67,7 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
   }, [])
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return
+    if (event.button !== 0 || isPlacementControl(event.target)) return
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -108,7 +128,13 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
 
     if (!drag.moved) {
       setPan({ x: 0, y: 0 })
-      if (allowTap && drag.storageId) onOpenStorage(drag.storageId)
+      if (!allowTap) return
+      if (placement) {
+        const tile = tileAt(event, drag.origin)
+        if (tile) onMovePlacement(tile.x, tile.y)
+        return
+      }
+      if (drag.storageId) onOpenStorage(drag.storageId)
       return
     }
 
@@ -127,6 +153,17 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
       world.size,
     )
     if (next.x !== drag.origin.x || next.y !== drag.origin.y) onCameraChange(next)
+  }
+
+  function tileAt(event: ReactPointerEvent<HTMLDivElement>, origin: Camera) {
+    const viewport = viewportRef.current
+    const size = tilePxRef.current
+    if (!viewport || size <= 0) return null
+    const rect = viewport.getBoundingClientRect()
+    const x = origin.x + (event.clientX - rect.left) / size
+    const y = origin.y + (event.clientY - rect.top) / size
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    return { x: Math.floor(x), y: Math.floor(y) }
   }
 
   const shiftX = tilePx > 0 ? pan.x / tilePx : 0
@@ -150,7 +187,7 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
           x={x}
           y={y}
           tile={tile}
-          structure={anchorStructure(world, x, y)}
+          occupied={structureAt(world, x, y)}
           onOpenStorage={onOpenStorage}
         />,
       )
@@ -159,12 +196,26 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
 
   const tx = pan.x - (camera.x - x0) * tilePx
   const ty = pan.y - (camera.y - y0) * tilePx
+  const block = placement ? placementBlock(world, storages, MINER_PLAN, placement.x, placement.y) : null
+  const funders = placement ? fundableStructures(world, storages, MINER_PLAN) : []
+  const ghostTop = placement && tilePx > 0 ? (placement.y - camera.y) * tilePx + pan.y : 0
+  const ghostHeight = MINER_PLAN.h * tilePx
+  const viewSize = VIEWPORT_TILES * tilePx
+  const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + ACTION_BAND_PX > viewSize && ghostTop >= ACTION_BAND_PX
 
   return (
-    <main className="game-screen" aria-label={`${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`}>
+    <main
+      className="game-screen"
+      aria-label={
+        placement
+          ? '채굴기 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다'
+          : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
+      }
+    >
       <div
         ref={viewportRef}
         className={panning ? 'viewport is-panning' : 'viewport'}
+        data-placing={placement ? 'miner' : ''}
         style={{ ['--viewport-tiles' as string]: VIEWPORT_TILES }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -183,11 +234,46 @@ export function GameScreen({ world, camera, onCameraChange, onOpenStorage }: Gam
             }}
           >
             {tiles}
+            {placement &&
+              funders.map((structure) => {
+                const cx = structure.x + structure.w / 2
+                const cy = structure.y + structure.h / 2
+                return (
+                  <div
+                    key={`range-${structure.id}`}
+                    className="map-range build-range"
+                    aria-hidden="true"
+                    style={{
+                      left: (cx - CONSTRUCTION_RADIUS - x0) * tilePx,
+                      top: (cy - CONSTRUCTION_RADIUS - y0) * tilePx,
+                      width: CONSTRUCTION_RADIUS * 2 * tilePx,
+                      height: CONSTRUCTION_RADIUS * 2 * tilePx,
+                    }}
+                  />
+                )
+              })}
+            <StructureLayer world={world} originX={x0} originY={y0} columns={columns} rows={rows} />
+            {placement && block && (
+              <PlacementGhost
+                left={(placement.x - x0) * tilePx}
+                top={(placement.y - y0) * tilePx}
+                width={MINER_PLAN.w * tilePx}
+                height={MINER_PLAN.h * tilePx}
+                above={actionsAbove}
+                block={block}
+                onConfirm={onConfirmPlacement}
+                onCancel={onCancelPlacement}
+              />
+            )}
           </div>
         )}
       </div>
     </main>
   )
+}
+
+function isPlacementControl(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('[data-placement-control]'))
 }
 
 function storageIdFrom(target: EventTarget | null) {

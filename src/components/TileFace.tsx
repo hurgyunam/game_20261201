@@ -3,6 +3,7 @@ import type { DepositKind, StructureKind, WorldTile } from '../game/world'
 interface TileFaceProps {
   tile: WorldTile
   structureKind: StructureKind | null
+  drawMark?: boolean
 }
 
 const ORE: Record<DepositKind, { light: string; dark: string }> = {
@@ -13,15 +14,16 @@ const ORE: Record<DepositKind, { light: string; dark: string }> = {
   limestone: { light: '#f3e7a2', dark: '#b7a35a' },
 }
 
-export function TileFace({ tile, structureKind }: TileFaceProps) {
-  if (!tile.deposit && !tile.tree && !structureKind) return null
+export function TileFace({ tile, structureKind, drawMark = true }: TileFaceProps) {
+  const showTree = tile.tree && !structureKind
+  if (!tile.deposit && !showTree && !(drawMark && structureKind)) return null
 
   return (
     <>
       {tile.deposit && <Ore kind={tile.deposit.kind} />}
-      {tile.tree && <TreeMark />}
-      {structureKind === 'command-center' && <CommandCenterMark />}
-      {structureKind === 'chest' && <ChestMark />}
+      {showTree && <TreeMark />}
+      {drawMark && structureKind === 'command-center' && <CommandCenterMark />}
+      {drawMark && structureKind === 'chest' && <ChestMark />}
     </>
   )
 }

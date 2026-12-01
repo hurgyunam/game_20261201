@@ -7,24 +7,32 @@ interface TileViewProps {
   x: number
   y: number
   tile: WorldTile
-  structure: Structure | null
+  occupied: Structure | null
   onOpenStorage?: (storageId: string) => void
 }
 
-export function TileView({ x, y, tile, structure, onOpenStorage }: TileViewProps) {
+export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps) {
+  const anchor = occupied && occupied.x === x && occupied.y === y ? occupied : null
   const shade = (x + y) % 2 === 0 ? 'a' : 'b'
   const className = [
     'tile',
     `tile-${tile.floor}`,
     `tile-${shade}`,
-    structure?.kind === 'command-center' ? 'has-command' : '',
-    structure?.kind === 'chest' ? 'has-chest' : '',
+    occupied?.kind === 'command-center' ? 'has-command' : '',
+    occupied?.kind === 'chest' ? 'has-chest' : '',
+    occupied?.kind === 'miner' ? 'has-miner' : '',
   ]
     .filter(Boolean)
     .join(' ')
 
-  const face = <TileFace tile={tile} structureKind={structure?.kind ?? null} />
-  const storageId = structure && isItemStorage(structure.kind) ? structure.id : null
+  const face = (
+    <TileFace
+      tile={tile}
+      structureKind={occupied?.kind ?? null}
+      drawMark={Boolean(anchor && anchor.kind !== 'miner')}
+    />
+  )
+  const storageId = anchor && isItemStorage(anchor.kind) ? anchor.id : null
 
   if (storageId && onOpenStorage) {
     const open = () => onOpenStorage(storageId)
@@ -34,8 +42,8 @@ export function TileView({ x, y, tile, structure, onOpenStorage }: TileViewProps
         className={`${className} tile-button`}
         data-storage-id={storageId}
         data-floor={tile.floor}
-        data-structure={structure?.kind ?? ''}
-        aria-label={`${structure?.name ?? '보관함'}, 보관함 열기`}
+        data-structure={occupied?.kind ?? ''}
+        aria-label={`${anchor?.name ?? '보관함'}, 보관함 열기`}
         onClick={(event) => openFromKeyboard(event, open)}
       >
         {face}
@@ -49,7 +57,7 @@ export function TileView({ x, y, tile, structure, onOpenStorage }: TileViewProps
       data-floor={tile.floor}
       data-deposit={tile.deposit?.kind ?? ''}
       data-tree={tile.tree ? 'true' : 'false'}
-      data-structure={structure?.kind ?? ''}
+      data-structure={occupied?.kind ?? ''}
     >
       {face}
     </div>

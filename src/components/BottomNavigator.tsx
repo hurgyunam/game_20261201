@@ -10,9 +10,18 @@ interface BottomNavigatorProps {
   onTabChange: (tab: MenuTab) => void
   world: World
   camera: Camera
+  placingMiner: boolean
+  onSelectMiner: () => void
 }
 
-export function BottomNavigator({ tab, onTabChange, world, camera }: BottomNavigatorProps) {
+export function BottomNavigator({
+  tab,
+  onTabChange,
+  world,
+  camera,
+  placingMiner,
+  onSelectMiner,
+}: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
@@ -34,7 +43,7 @@ export function BottomNavigator({ tab, onTabChange, world, camera }: BottomNavig
         role="tabpanel"
         aria-labelledby={`menu-tab-${tab}`}
       >
-        {tab === 'build' && <BuildMenu />}
+        {tab === 'build' && <BuildMenu placingMiner={placingMiner} onSelectMiner={onSelectMiner} />}
         {tab === 'craft' && <CraftMenu />}
         {tab === 'map' && <MapMenu world={world} camera={camera} />}
       </div>

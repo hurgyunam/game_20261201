@@ -39,3 +39,20 @@ export function canConstructNear(
 ): boolean {
   return dx * dx + dy * dy <= radius * radius
 }
+
+export function canAfford(storage: Storage, cost: Array<{ id: ItemId; count: number }>): boolean {
+  return cost.every((item) => stackCount(storage, item.id) >= item.count)
+}
+
+/** 한 저장소에서 비용을 모두 뺀 새 보관함. 부족하면 null. */
+export function spend(storage: Storage, cost: Array<{ id: ItemId; count: number }>): Storage | null {
+  if (!canAfford(storage, cost)) return null
+  const counts: Partial<Record<ItemId, number>> = {}
+  for (const stack of storage.stacks) counts[stack.id] = stack.count
+  for (const item of cost) counts[item.id] = (counts[item.id] ?? 0) - item.count
+  return { ...storage, stacks: stacksFrom(counts) }
+}
+
+function stackCount(storage: Storage, id: ItemId) {
+  return storage.stacks.find((stack) => stack.id === id)?.count ?? 0
+}

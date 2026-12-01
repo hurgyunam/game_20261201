@@ -1,6 +1,7 @@
 import { MAP_OVERVIEW_TILES, VIEWPORT_TILES } from '../game/layout'
-import { anchorStructure, mapWindowOrigin, type Camera, type World } from '../game/world'
 import { CONSTRUCTION_RADIUS } from '../game/storage'
+import { mapWindowOrigin, structureAt, type Camera, type World } from '../game/world'
+import { StructureLayer } from './StructureLayer'
 import { TileView } from './TileView'
 
 interface MapMenuProps {
@@ -24,7 +25,7 @@ export function MapMenu({ world, camera }: MapMenuProps) {
           x={wx}
           y={wy}
           tile={tile}
-          structure={anchorStructure(world, wx, wy)}
+          occupied={structureAt(world, wx, wy)}
         />,
       )
     }
@@ -42,6 +43,13 @@ export function MapMenu({ world, camera }: MapMenuProps) {
         }}
       >
         {cells}
+        <StructureLayer
+          world={world}
+          originX={origin.x}
+          originY={origin.y}
+          columns={MAP_OVERVIEW_TILES}
+          rows={MAP_OVERVIEW_TILES}
+        />
         {command && (
           <div
             className="map-range"
