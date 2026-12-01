@@ -1,7 +1,9 @@
-import { BLOCK_LABEL, type PlacementBlock } from '../game/build'
+import { BLOCK_LABEL, type BuildingPlan, type PlacementBlock } from '../game/build'
+import { ChestMark } from './TileFace'
 import { MinerMark } from './MinerMark'
 
 interface PlacementGhostProps {
+  plan: BuildingPlan
   left: number
   top: number
   width: number
@@ -13,6 +15,7 @@ interface PlacementGhostProps {
 }
 
 export function PlacementGhost({
+  plan,
   left,
   top,
   width,
@@ -31,9 +34,9 @@ export function PlacementGhost({
       style={{ left, top, width, height }}
       data-placement-block={block}
       role="group"
-      aria-label="채굴기 고스트"
+      aria-label={`${plan.name} 고스트`}
     >
-      <MinerMark />
+      {plan.kind === 'chest' ? <ChestMark /> : <MinerMark />}
       <div
         className={above ? 'placement-actions is-above' : 'placement-actions'}
         data-placement-control=""

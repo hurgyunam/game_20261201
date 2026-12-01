@@ -44,6 +44,14 @@ export function canAfford(storage: Storage, cost: Array<{ id: ItemId; count: num
   return cost.every((item) => stackCount(storage, item.id) >= item.count)
 }
 
+/** 보관함에 항목을 더한다. 다른 저장소 배열은 건드리지 않는다. */
+export function addItem(storage: Storage, id: ItemId, count: number): Storage {
+  const counts: Partial<Record<ItemId, number>> = {}
+  for (const stack of storage.stacks) counts[stack.id] = stack.count
+  counts[id] = (counts[id] ?? 0) + count
+  return { ...storage, stacks: stacksFrom(counts) }
+}
+
 /** 한 저장소에서 비용을 모두 뺀 새 보관함. 부족하면 null. */
 export function spend(storage: Storage, cost: Array<{ id: ItemId; count: number }>): Storage | null {
   if (!canAfford(storage, cost)) return null

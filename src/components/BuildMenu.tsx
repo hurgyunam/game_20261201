@@ -1,23 +1,25 @@
+import type { BuildTool } from '../game/build'
 import { BUILD_ENTRIES } from '../game/menus'
 import { MenuIcon } from './MenuIcon'
 
 interface BuildMenuProps {
-  placingMiner: boolean
-  onSelectMiner: () => void
+  selected: BuildTool | null
+  onSelect: (tool: BuildTool) => void
 }
 
-export function BuildMenu({ placingMiner, onSelectMiner }: BuildMenuProps) {
+export function BuildMenu({ selected, onSelect }: BuildMenuProps) {
   return (
     <ul className="menu-grid" aria-label="건설 목록">
       {BUILD_ENTRIES.map((entry) => {
-        const miner = entry.id === 'miner'
+        const tool = entry.id === 'miner' || entry.id === 'chest' || entry.id === 'conveyor' ? entry.id : null
+        const active = tool !== null && selected === tool
         return (
           <li key={entry.id}>
             <button
               type="button"
-              className={miner && placingMiner ? 'menu-card is-selected' : 'menu-card'}
-              aria-pressed={miner ? placingMiner : undefined}
-              onClick={miner ? onSelectMiner : undefined}
+              className={active ? 'menu-card is-selected' : 'menu-card'}
+              aria-pressed={tool ? active : undefined}
+              onClick={tool ? () => onSelect(tool) : undefined}
             >
               <MenuIcon name={entry.icon} />
               <span>{entry.name}</span>

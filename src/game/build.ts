@@ -1,7 +1,7 @@
 import { VIEWPORT_TILES } from './layout'
 import type { ItemId } from './items'
 import { canAfford, canConstructNear, isItemStorage, spend, type Storage } from './storage'
-import type { Camera, Structure, StructureKind, World } from './world'
+import type { Camera, Direction, Structure, StructureKind, World } from './world'
 
 export interface BuildCost {
   id: ItemId
@@ -9,7 +9,7 @@ export interface BuildCost {
 }
 
 export interface BuildingPlan {
-  id: 'miner'
+  id: 'miner' | 'chest' | 'conveyor'
   name: string
   kind: StructureKind
   w: number
@@ -26,6 +26,28 @@ export const MINER_PLAN: BuildingPlan = {
   h: 2,
   cost: [{ id: 'miner', count: 1 }],
 }
+
+/** 나무상자 하나는 보관함의 나무상자 하나를 쓴다. */
+export const CHEST_PLAN: BuildingPlan = {
+  id: 'chest',
+  name: '나무상자',
+  kind: 'chest',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'chest', count: 1 }],
+}
+
+/** 컨베이어 한 칸은 보관함의 나무 컨베이어 하나를 쓴다. */
+export const CONVEYOR_PLAN: BuildingPlan = {
+  id: 'conveyor',
+  name: '컨베이어',
+  kind: 'conveyor',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'conveyor', count: 1 }],
+}
+
+export type BuildTool = 'miner' | 'chest' | 'conveyor'
 
 export interface Placement {
   x: number
@@ -124,18 +146,107 @@ export function commitPlacement(
     w: plan.w,
     h: plan.h,
   }
-  const tiles = world.tiles.slice()
-  for (let dy = 0; dy < plan.h; dy++) {
-    for (let dx = 0; dx < plan.w; dx++) {
-      const index = (placement.y + dy) * world.size + (placement.x + dx)
-      const tile = tiles[index]
-      tiles[index] = { ...tile, structureId: structure.id, tree: false }
-    }
-  }
+  const tiles = stampStructure(world, structure)
+  const nextStorages: Record<string, Storage> = { ...storages, [payerId]: nextStorage }
+  if (structure.kind === 'chest') nextStorages[structure.id] = emptyStorage(structure)
 
   return {
     world: { ...world, tiles, structures: [...world.structures, structure] },
-    storages: { ...storages, [payerId]: nextStorage },
+    storages: nextStorages,
+  }
+}
+
+export type ConveyorTileStatus = 'place' | 'occupied' | 'short' | 'range'
+
+export interface ConveyorTilePlan extends Placement {
+  status: ConveyorTileStatus
+}
+
+/**
+ * 드래그의 긴 축으로 한 줄을 만든다. 가로·세로가 같으면 가로를 따른다.
+ * 같은 칸에서 손 떼면 방향이 없으므로 null.
+ */
+export function straightConveyorLine(
+  start: Placement,
+  end: Placement,
+): { tiles: Placement[]; dir: Direction } | null {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  if (dx === 0 && dy === 0) return null
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const step = dx > 0 ? 1 : -1
+    const tiles: Placement[] = []
+    for (let x = start.x; x !== end.x + step; x += step) tiles.push({ x, y: start.y })
+    return { tiles, dir: dx > 0 ? 'east' : 'west' }
+  }
+
+  const step = dy > 0 ? 1 : -1
+  const tiles: Placement[] = []
+  for (let y = start.y; y !== end.y + step; y += step) tiles.push({ x: start.x, y })
+  return { tiles, dir: dy > 0 ? 'south' : 'north' }
+}
+
+/** 줄에서 실제로 놓을 칸. 앞칸에서 쓴 컨베이어는 뒤 칸 계산에 반영한다. */
+export function planConveyorLine(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: Placement[],
+): ConveyorTilePlan[] {
+  let funds = storages
+  return tiles.map((tile) => {
+    if (!footprintFree(world, tile.x, tile.y, 1, 1)) return { ...tile, status: 'occupied' }
+    const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
+    if (!payerId) {
+      const status = fundableStructures(world, funds, CONVEYOR_PLAN).length > 0 ? 'range' : 'short'
+      return { ...tile, status }
+    }
+    const spent = spend(funds[payerId], CONVEYOR_PLAN.cost)
+    if (!spent) return { ...tile, status: 'short' }
+    funds = { ...funds, [payerId]: spent }
+    return { ...tile, status: 'place' }
+  })
+}
+
+/** 빈 칸만, 드래그 방향으로 바로 짓는다. 칸마다 반경 안의 저장소에서 컨베이어 1개를 뺀다. */
+export function commitConveyorLine(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: Placement[],
+  dir: Direction,
+): { world: World; storages: Record<string, Storage> } | null {
+  const planned = planConveyorLine(world, storages, tiles)
+  if (!planned.some((tile) => tile.status === 'place')) return null
+
+  let funds = storages
+  const nextTiles = world.tiles.slice()
+  const added: Structure[] = []
+
+  for (const tile of planned) {
+    if (tile.status !== 'place') continue
+    const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
+    const spent = payerId ? spend(funds[payerId], CONVEYOR_PLAN.cost) : null
+    if (!payerId || !spent) continue
+    funds = { ...funds, [payerId]: spent }
+    const structure: Structure = {
+      id: `conveyor-${tile.x}-${tile.y}`,
+      kind: 'conveyor',
+      name: CONVEYOR_PLAN.name,
+      x: tile.x,
+      y: tile.y,
+      w: 1,
+      h: 1,
+      dir,
+    }
+    added.push(structure)
+    const index = tile.y * world.size + tile.x
+    nextTiles[index] = { ...nextTiles[index], structureId: structure.id, tree: false }
+  }
+
+  if (added.length === 0) return null
+  return {
+    world: { ...world, tiles: nextTiles, structures: [...world.structures, ...added] },
+    storages: funds,
   }
 }
 
@@ -159,6 +270,21 @@ function fundingStorage(
   }
 
   return best?.id ?? null
+}
+
+function emptyStorage(structure: Structure): Storage {
+  return { id: structure.id, name: structure.name, stacks: [] }
+}
+
+function stampStructure(world: World, structure: Structure) {
+  const tiles = world.tiles.slice()
+  for (let dy = 0; dy < structure.h; dy++) {
+    for (let dx = 0; dx < structure.w; dx++) {
+      const index = (structure.y + dy) * world.size + (structure.x + dx)
+      tiles[index] = { ...tiles[index], structureId: structure.id, tree: false }
+    }
+  }
+  return tiles
 }
 
 function footprintFree(world: World, x: number, y: number, w: number, h: number) {

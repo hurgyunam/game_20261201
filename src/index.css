@@ -301,6 +301,93 @@ button {
   background-image: linear-gradient(rgba(232, 238, 242, 0.16), rgba(232, 238, 242, 0.16));
 }
 
+.tile.has-conveyor {
+  box-shadow: inset 0 0 0 2px #c4a574;
+}
+
+.mark-conveyor[data-direction='north'] {
+  transform: rotate(-90deg);
+}
+
+.mark-conveyor[data-direction='south'] {
+  transform: rotate(90deg);
+}
+
+.mark-conveyor[data-direction='west'] {
+  transform: rotate(180deg);
+}
+
+.deposit-amount {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 2px 1px 0;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.conveyor-preview {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.conveyor-preview.is-place {
+  background: rgba(196, 165, 116, 0.35);
+  box-shadow: inset 0 0 0 2px #f2b544;
+}
+
+.conveyor-preview.is-short,
+.conveyor-preview.is-range {
+  background: rgba(225, 91, 74, 0.28);
+  box-shadow: inset 0 0 0 2px #e15b4a;
+}
+
+.viewport.is-drawing,
+.viewport.is-drawing .tile-button {
+  cursor: crosshair;
+}
+
+.conveyor-hint {
+  position: absolute;
+  z-index: 6;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(16, 22, 18, 0.92);
+  box-shadow: 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+
+.conveyor-hint p {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.conveyor-hint button {
+  flex: none;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--card);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .bottom-nav {
   flex: none;
   display: flex;

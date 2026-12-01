@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react'
+import type { BuildTool } from '../game/build'
 import { MENU_TABS, type MenuTab } from '../game/menus'
 import type { Camera, World } from '../game/world'
 import type { Recipe } from '../game/craft'
@@ -12,8 +13,8 @@ interface BottomNavigatorProps {
   onTabChange: (tab: MenuTab) => void
   world: World
   camera: Camera
-  placingMiner: boolean
-  onSelectMiner: () => void
+  buildTool: BuildTool | null
+  onSelectBuild: (tool: BuildTool) => void
   craftStorage: Storage | null
   onCraft: (recipe: Recipe) => void
 }
@@ -23,8 +24,8 @@ export function BottomNavigator({
   onTabChange,
   world,
   camera,
-  placingMiner,
-  onSelectMiner,
+  buildTool,
+  onSelectBuild,
   craftStorage,
   onCraft,
 }: BottomNavigatorProps) {
@@ -49,7 +50,7 @@ export function BottomNavigator({
         role="tabpanel"
         aria-labelledby={`menu-tab-${tab}`}
       >
-        {tab === 'build' && <BuildMenu placingMiner={placingMiner} onSelectMiner={onSelectMiner} />}
+        {tab === 'build' && <BuildMenu selected={buildTool} onSelect={onSelectBuild} />}
         {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
         {tab === 'map' && <MapMenu world={world} camera={camera} />}
       </div>

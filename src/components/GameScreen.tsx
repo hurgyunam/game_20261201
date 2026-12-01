@@ -1,8 +1,17 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { MINER_PLAN, fundableStructures, placementBlock, type Placement } from '../game/build'
+import {
+  planConveyorLine,
+  straightConveyorLine,
+  fundableStructures,
+  placementBlock,
+  type BuildingPlan,
+  type ConveyorTilePlan,
+  type Placement,
+} from '../game/build'
 import { VIEWPORT_TILES } from '../game/layout'
 import { CONSTRUCTION_RADIUS, type Storage } from '../game/storage'
-import { clampCamera, structureAt, type Camera, type World } from '../game/world'
+import { clampCamera, structureAt, type Camera, type Direction, type World } from '../game/world'
+import { ConveyorMark } from './TileFace'
 import { PlacementGhost } from './PlacementGhost'
 import { StructureLayer } from './StructureLayer'
 import { TileView } from './TileView'
@@ -11,12 +20,15 @@ interface GameScreenProps {
   world: World
   storages: Record<string, Storage>
   camera: Camera
+  plan: BuildingPlan | null
   placement: Placement | null
+  conveyor: boolean
   onCameraChange: (camera: Camera) => void
   onOpenStorage: (storageId: string) => void
   onMovePlacement: (x: number, y: number) => void
   onConfirmPlacement: () => void
   onCancelPlacement: () => void
+  onPlaceConveyors: (tiles: Placement[], dir: Direction) => void
 }
 
 interface Drag {
@@ -26,6 +38,7 @@ interface Drag {
   origin: Camera
   moved: boolean
   storageId: string | null
+  startTile: Placement | null
 }
 
 const TAP_SLOP_PX = 8
@@ -35,12 +48,15 @@ export function GameScreen({
   world,
   storages,
   camera,
+  plan,
   placement,
+  conveyor,
   onCameraChange,
   onOpenStorage,
   onMovePlacement,
   onConfirmPlacement,
   onCancelPlacement,
+  onPlaceConveyors,
 }: GameScreenProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -49,6 +65,7 @@ export function GameScreen({
   const [tilePx, setTilePx] = useState(0)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [panning, setPanning] = useState(false)
+  const [conveyorDraft, setConveyorDraft] = useState<{ start: Placement; end: Placement } | null>(null)
 
   useLayoutEffect(() => {
     const element = viewportRef.current
@@ -73,21 +90,29 @@ export function GameScreen({
     } catch {
       // 포인터가 이미 끝났거나 캡처를 지원하지 않으면 요소 위 이동만 따라간다.
     }
-    const target = event.target
+    const tile = conveyor ? tileAt(event, camera) : null
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       origin: camera,
       moved: false,
-      storageId: storageIdFrom(target),
+      storageId: conveyor ? null : storageIdFrom(event.target),
+      startTile: tile,
     }
     panRef.current = { x: 0, y: 0 }
+    if (tile) setConveyorDraft({ start: tile, end: tile })
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
+
+    if (conveyor && drag.startTile) {
+      const tile = tileAt(event, drag.origin)
+      if (tile) setConveyorDraft({ start: drag.startTile, end: tile })
+      return
+    }
 
     const dx = event.clientX - drag.startX
     const dy = event.clientY - drag.startY
@@ -126,10 +151,19 @@ export function GameScreen({
     dragRef.current = null
     setPanning(false)
 
+    if (conveyor && drag.startTile) {
+      const tile = allowTap ? tileAt(event, drag.origin) : null
+      setConveyorDraft(null)
+      if (!tile) return
+      const line = straightConveyorLine(drag.startTile, tile)
+      if (line) onPlaceConveyors(line.tiles, line.dir)
+      return
+    }
+
     if (!drag.moved) {
       setPan({ x: 0, y: 0 })
       if (!allowTap) return
-      if (placement) {
+      if (placement && plan) {
         const tile = tileAt(event, drag.origin)
         if (tile) onMovePlacement(tile.x, tile.y)
         return
@@ -163,7 +197,10 @@ export function GameScreen({
     const x = origin.x + (event.clientX - rect.left) / size
     const y = origin.y + (event.clientY - rect.top) / size
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null
-    return { x: Math.floor(x), y: Math.floor(y) }
+    return {
+      x: clamp(Math.floor(x), 0, world.size - 1),
+      y: clamp(Math.floor(y), 0, world.size - 1),
+    }
   }
 
   const shiftX = tilePx > 0 ? pan.x / tilePx : 0
@@ -178,6 +215,7 @@ export function GameScreen({
   const rows = y1 - y0
 
   const tiles = []
+  const deposits = []
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const tile = world.tiles[y * world.size + x]
@@ -191,31 +229,34 @@ export function GameScreen({
           onOpenStorage={onOpenStorage}
         />,
       )
+      if (tile.deposit && tile.deposit.amount > 0) {
+        deposits.push({ x, y, amount: tile.deposit.amount })
+      }
     }
   }
 
   const tx = pan.x - (camera.x - x0) * tilePx
   const ty = pan.y - (camera.y - y0) * tilePx
-  const block = placement ? placementBlock(world, storages, MINER_PLAN, placement.x, placement.y) : null
-  const funders = placement ? fundableStructures(world, storages, MINER_PLAN) : []
+  const line = conveyorDraft ? straightConveyorLine(conveyorDraft.start, conveyorDraft.end) : null
+  const conveyorPlan = line ? planConveyorLine(world, storages, line.tiles) : []
+  const block = plan && placement ? placementBlock(world, storages, plan, placement.x, placement.y) : null
+  const funders = plan && placement ? fundableStructures(world, storages, plan) : []
   const ghostTop = placement && tilePx > 0 ? (placement.y - camera.y) * tilePx + pan.y : 0
-  const ghostHeight = MINER_PLAN.h * tilePx
+  const ghostHeight = (plan?.h ?? 0) * tilePx
   const viewSize = VIEWPORT_TILES * tilePx
   const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + ACTION_BAND_PX > viewSize && ghostTop >= ACTION_BAND_PX
+  const placingLabel = conveyor
+    ? '컨베이어 건설. 가로·세로로 끌면 그 방향으로 놓입니다'
+    : plan
+      ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
+      : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
 
   return (
-    <main
-      className="game-screen"
-      aria-label={
-        placement
-          ? '채굴기 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다'
-          : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
-      }
-    >
+    <main className="game-screen" aria-label={placingLabel}>
       <div
         ref={viewportRef}
-        className={panning ? 'viewport is-panning' : 'viewport'}
-        data-placing={placement ? 'miner' : ''}
+        className={panning ? 'viewport is-panning' : conveyor ? 'viewport is-drawing' : 'viewport'}
+        data-placing={conveyor ? 'conveyor' : (plan?.id ?? '')}
         style={{ ['--viewport-tiles' as string]: VIEWPORT_TILES }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -235,6 +276,7 @@ export function GameScreen({
           >
             {tiles}
             {placement &&
+              plan &&
               funders.map((structure) => {
                 const cx = structure.x + structure.w / 2
                 const cy = structure.y + structure.h / 2
@@ -253,12 +295,38 @@ export function GameScreen({
                 )
               })}
             <StructureLayer world={world} originX={x0} originY={y0} columns={columns} rows={rows} />
-            {placement && block && (
+            {deposits.map((deposit) => (
+              <span
+                key={`amount-${deposit.x}:${deposit.y}`}
+                className="deposit-amount"
+                style={{
+                  left: (deposit.x - x0) * tilePx,
+                  top: (deposit.y - y0) * tilePx,
+                  width: tilePx,
+                  height: tilePx,
+                }}
+              >
+                {deposit.amount}
+              </span>
+            ))}
+            {line &&
+              conveyorPlan.map((tile) => (
+                <ConveyorPreview
+                  key={`preview-${tile.x}:${tile.y}`}
+                  tile={tile}
+                  dir={line.dir}
+                  left={(tile.x - x0) * tilePx}
+                  top={(tile.y - y0) * tilePx}
+                  size={tilePx}
+                />
+              ))}
+            {plan && placement && block && (
               <PlacementGhost
+                plan={plan}
                 left={(placement.x - x0) * tilePx}
                 top={(placement.y - y0) * tilePx}
-                width={MINER_PLAN.w * tilePx}
-                height={MINER_PLAN.h * tilePx}
+                width={plan.w * tilePx}
+                height={plan.h * tilePx}
                 above={actionsAbove}
                 block={block}
                 onConfirm={onConfirmPlacement}
@@ -267,8 +335,41 @@ export function GameScreen({
             )}
           </div>
         )}
+        {conveyor && (
+          <div className="conveyor-hint">
+            <p>가로·세로로 끌면 그 방향으로 놓입니다</p>
+            <button type="button" data-placement-control="" onClick={onCancelPlacement}>
+              끝내기
+            </button>
+          </div>
+        )}
       </div>
     </main>
+  )
+}
+
+function ConveyorPreview({
+  tile,
+  dir,
+  left,
+  top,
+  size,
+}: {
+  tile: ConveyorTilePlan
+  dir: Direction
+  left: number
+  top: number
+  size: number
+}) {
+  if (tile.status === 'occupied') return null
+  return (
+    <div
+      className={`conveyor-preview is-${tile.status}`}
+      style={{ left, top, width: size, height: size }}
+      data-conveyor-preview={tile.status}
+    >
+      {tile.status === 'place' && <ConveyorMark direction={dir} />}
+    </div>
   )
 }
 

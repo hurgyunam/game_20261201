@@ -16,7 +16,17 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center' | 'chest' | 'miner'
+export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor'
+
+/** 컨베이어가 물건을 보내는 쪽. */
+export type Direction = 'north' | 'east' | 'south' | 'west'
+
+export const DIRECTION_STEP: Record<Direction, { x: number; y: number }> = {
+  north: { x: 0, y: -1 },
+  east: { x: 1, y: 0 },
+  south: { x: 0, y: 1 },
+  west: { x: -1, y: 0 },
+}
 
 export interface Structure {
   id: string
@@ -26,6 +36,8 @@ export interface Structure {
   y: number
   w: number
   h: number
+  /** 컨베이어가 물건을 보내는 방향. */
+  dir?: Direction
 }
 
 export interface WorldTile {

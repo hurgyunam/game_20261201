@@ -21,6 +21,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
     occupied?.kind === 'command-center' ? 'has-command' : '',
     occupied?.kind === 'chest' ? 'has-chest' : '',
     occupied?.kind === 'miner' ? 'has-miner' : '',
+    occupied?.kind === 'conveyor' ? 'has-conveyor' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -29,6 +30,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
     <TileFace
       tile={tile}
       structureKind={occupied?.kind ?? null}
+      direction={occupied?.dir}
       drawMark={Boolean(anchor && anchor.kind !== 'miner')}
     />
   )
@@ -43,6 +45,8 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
         data-storage-id={storageId}
         data-floor={tile.floor}
         data-structure={occupied?.kind ?? ''}
+        data-direction={occupied?.dir ?? ''}
+        data-deposit-amount={tile.deposit?.amount ?? ''}
         aria-label={`${anchor?.name ?? '보관함'}, 보관함 열기`}
         onClick={(event) => openFromKeyboard(event, open)}
       >
@@ -58,6 +62,8 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
       data-deposit={tile.deposit?.kind ?? ''}
       data-tree={tile.tree ? 'true' : 'false'}
       data-structure={occupied?.kind ?? ''}
+      data-direction={occupied?.dir ?? ''}
+      data-deposit-amount={tile.deposit?.amount ?? ''}
     >
       {face}
     </div>

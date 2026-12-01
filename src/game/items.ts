@@ -1,3 +1,5 @@
+import type { DepositKind } from './world'
+
 /** 보관함·건설·조합이 같은 항목 id를 쓴다. */
 export type ItemId =
   | 'stone'
@@ -43,6 +45,15 @@ export const ITEM_ORDER: ItemId[] = [
   'conveyor',
   'chest',
 ]
+
+/** 바닥 매장이 아이템으로 나올 때의 id. */
+export const DEPOSIT_ITEM: Record<DepositKind, ItemId> = {
+  stone: 'stone',
+  coal: 'coal',
+  iron: 'iron-ore',
+  copper: 'copper-ore',
+  limestone: 'limestone',
+}
 
 /** 시작 시 거점 주변 매장·나무에서 거두는 양. */
 export const STARTER_HARVEST = 10

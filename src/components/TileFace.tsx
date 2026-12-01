@@ -1,8 +1,9 @@
-import type { DepositKind, StructureKind, WorldTile } from '../game/world'
+import type { DepositKind, Direction, StructureKind, WorldTile } from '../game/world'
 
 interface TileFaceProps {
   tile: WorldTile
   structureKind: StructureKind | null
+  direction?: Direction
   drawMark?: boolean
 }
 
@@ -14,7 +15,7 @@ const ORE: Record<DepositKind, { light: string; dark: string }> = {
   limestone: { light: '#f3e7a2', dark: '#b7a35a' },
 }
 
-export function TileFace({ tile, structureKind, drawMark = true }: TileFaceProps) {
+export function TileFace({ tile, structureKind, direction, drawMark = true }: TileFaceProps) {
   const showTree = tile.tree && !structureKind
   if (!tile.deposit && !showTree && !(drawMark && structureKind)) return null
 
@@ -24,6 +25,7 @@ export function TileFace({ tile, structureKind, drawMark = true }: TileFaceProps
       {showTree && <TreeMark />}
       {drawMark && structureKind === 'command-center' && <CommandCenterMark />}
       {drawMark && structureKind === 'chest' && <ChestMark />}
+      {drawMark && structureKind === 'conveyor' && direction && <ConveyorMark direction={direction} />}
     </>
   )
 }
@@ -51,12 +53,23 @@ function TreeMark() {
   )
 }
 
-function ChestMark() {
+export function ChestMark() {
   return (
     <svg className="mark mark-chest" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M5 13h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V13z" fill="#8a5424" />
       <path d="M5 13c0-4 4.5-7 11-7s11 3 11 7H5z" fill="#c48645" />
       <rect x="14" y="16" width="4" height="4" rx="0.6" fill="#f2b544" />
+    </svg>
+  )
+}
+
+export function ConveyorMark({ direction }: { direction: Direction }) {
+  return (
+    <svg className="mark mark-conveyor" data-direction={direction} viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="9" width="30" height="14" rx="2" fill="#a78455" />
+      <rect x="3" y="12" width="26" height="2.2" fill="#6d5332" />
+      <rect x="3" y="17.8" width="26" height="2.2" fill="#6d5332" />
+      <path d="M16 6.5 24 16 16 25.5" fill="none" stroke="#f2b544" strokeWidth="2.4" strokeLinejoin="round" />
     </svg>
   )
 }

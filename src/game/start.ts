@@ -1,14 +1,6 @@
-import { STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
+import { DEPOSIT_ITEM, STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
 import { isItemStorage, stacksFrom, type Storage } from './storage'
 import { createWorld, type DepositKind, type World, type WorldTile } from './world'
-
-const DEPOSIT_ITEM: Record<DepositKind, ItemId> = {
-  stone: 'stone',
-  coal: 'coal',
-  iron: 'iron-ore',
-  copper: 'copper-ore',
-  limestone: 'limestone',
-}
 
 export interface StartedGame {
   world: World
