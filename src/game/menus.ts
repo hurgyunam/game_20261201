@@ -16,6 +16,10 @@ export type MenuIconName =
   | 'output'
   | 'iron-plate'
   | 'copper-plate'
+  | 'gear'
+  | 'iron-rod'
+  | 'steel'
+  | 'science-pack'
 
 export interface MenuEntry {
   id: string
@@ -36,6 +40,10 @@ export const BUILD_ENTRIES: MenuEntry[] = [
 export const CRAFT_ENTRIES: MenuEntry[] = [
   { id: 'iron-plate', name: '철판', icon: 'iron-plate' },
   { id: 'copper-plate', name: '구리판', icon: 'copper-plate' },
+  { id: 'gear', name: '톱니바퀴', icon: 'gear' },
+  { id: 'iron-rod', name: '철봉', icon: 'iron-rod' },
+  { id: 'steel', name: '강철', icon: 'steel' },
+  { id: 'science-pack', name: '기초 연구 표본', icon: 'science-pack' },
   { id: 'furnace', name: '화로', icon: 'furnace' },
   { id: 'miner', name: '채굴기', icon: 'miner' },
   { id: 'conveyor', name: '컨베이어', icon: 'conveyor' },

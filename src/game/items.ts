@@ -10,6 +10,10 @@ export type ItemId =
   | 'wood'
   | 'iron-plate'
   | 'copper-plate'
+  | 'gear'
+  | 'iron-rod'
+  | 'steel'
+  | 'science-pack'
   | 'furnace'
   | 'miner'
   | 'conveyor'
@@ -24,6 +28,10 @@ export const ITEM_LABEL: Record<ItemId, string> = {
   wood: '나무',
   'iron-plate': '철판',
   'copper-plate': '구리판',
+  gear: '톱니바퀴',
+  'iron-rod': '철봉',
+  steel: '강철',
+  'science-pack': '기초 연구 표본',
   furnace: '화로',
   miner: '채굴기',
   conveyor: '나무 컨베이어',
@@ -40,6 +48,10 @@ export const ITEM_ORDER: ItemId[] = [
   'wood',
   'iron-plate',
   'copper-plate',
+  'gear',
+  'iron-rod',
+  'steel',
+  'science-pack',
   'furnace',
   'miner',
   'conveyor',

@@ -39,6 +39,32 @@ export const RECIPES: Recipe[] = [
     output: [{ id: 'copper-plate', count: 8 }],
   },
   {
+    id: 'gear',
+    cost: [{ id: 'iron-plate', count: 1 }],
+    output: [{ id: 'gear', count: 1 }],
+  },
+  {
+    id: 'iron-rod',
+    cost: [{ id: 'iron-plate', count: 1 }],
+    output: [{ id: 'iron-rod', count: 1 }],
+  },
+  {
+    id: 'steel',
+    cost: [
+      { id: 'iron-plate', count: 8 },
+      { id: 'coal', count: 1 },
+    ],
+    output: [{ id: 'steel', count: 8 }],
+  },
+  {
+    id: 'science-pack',
+    cost: [
+      { id: 'iron-plate', count: 1 },
+      { id: 'copper-plate', count: 1 },
+    ],
+    output: [{ id: 'science-pack', count: 1 }],
+  },
+  {
     id: 'furnace',
     cost: [{ id: 'stone', count: 8 }],
     output: [{ id: 'furnace', count: 1 }],

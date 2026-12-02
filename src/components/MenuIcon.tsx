@@ -92,5 +92,47 @@ function paths(name: MenuIconName) {
           <rect x="6" y="7" width="18" height="6" rx="1" fill="#f0b07a" />
         </>
       )
+    case 'gear':
+      return (
+        <>
+          <g fill="#c5ced6">
+            <rect x="14" y="3" width="4" height="6" rx="1" />
+            <rect x="14" y="23" width="4" height="6" rx="1" />
+            <rect x="3" y="14" width="6" height="4" rx="1" />
+            <rect x="23" y="14" width="6" height="4" rx="1" />
+            <rect x="6.4" y="5.2" width="4" height="6" rx="1" transform="rotate(-45 8.4 8.2)" />
+            <rect x="21.6" y="5.2" width="4" height="6" rx="1" transform="rotate(45 23.6 8.2)" />
+            <rect x="6.4" y="20.8" width="4" height="6" rx="1" transform="rotate(45 8.4 23.8)" />
+            <rect x="21.6" y="20.8" width="4" height="6" rx="1" transform="rotate(-45 23.6 23.8)" />
+          </g>
+          <circle cx="16" cy="16" r="6.5" fill="#d7dee6" />
+          <circle cx="16" cy="16" r="2.6" fill="#2a333b" />
+        </>
+      )
+    case 'iron-rod':
+      return (
+        <>
+          <rect x="5" y="13.5" width="22" height="5" rx="2.5" fill="#8d98a3" />
+          <rect x="7" y="14.6" width="16" height="1.3" rx="0.6" fill="#e7eef3" />
+          <circle cx="7.2" cy="16" r="1.3" fill="#c5ced6" />
+          <circle cx="24.8" cy="16" r="1.3" fill="#5d6974" />
+        </>
+      )
+    case 'steel':
+      return (
+        <>
+          <rect x="7" y="16" width="18" height="6" rx="1" fill="#4d6274" />
+          <rect x="8" y="11" width="18" height="6" rx="1" fill="#6d8498" />
+          <rect x="6" y="7" width="18" height="6" rx="1" fill="#9bb0c2" />
+        </>
+      )
+    case 'science-pack':
+      return (
+        <>
+          <path d="M12 6h8v2.6L23.6 20a7 7 0 0 1-15.2 0L12 8.6V6z" fill="#d64545" />
+          <path d="M13.2 14h5.6l1.8 5.2a4 4 0 0 1-7.4 1.6 4 4 0 0 1-1.8-1.6l1.8-5.2z" fill="#f07070" />
+          <rect x="11.2" y="3.2" width="9.6" height="3.4" rx="1" fill="#d7dee6" />
+        </>
+      )
   }
 }
