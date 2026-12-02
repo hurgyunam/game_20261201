@@ -150,10 +150,7 @@ export function placementBlock(
   return paymentBlock(world, storages, plan, x, y)
 }
 
-/**
- * 빈 컨베이어에는 새로 올린다.
- * 같은 장치가 있으면 방향만 바꿀 수 있고, 다른 장치가 있으면 막는다.
- */
+/** 빈 컨베이어 칸에만 올린다. 장치 방향은 자리와 상관없다. */
 function portBlock(
   world: World,
   storages: Record<string, Storage>,
@@ -163,7 +160,7 @@ function portBlock(
 ): PlacementBlock {
   const belt = structureAt(world, x, y)
   if (!belt || belt.kind !== 'conveyor') return belt ? 'occupied' : 'belt'
-  if (belt.port) return belt.port === plan.id ? 'none' : 'occupied'
+  if (belt.port) return 'occupied'
   return paymentBlock(world, storages, plan, x, y)
 }
 
@@ -223,10 +220,7 @@ export function commitPlacement(
   )
 }
 
-/**
- * 빈 컨베이어에는 입력기나 출력기를 붙인다.
- * 같은 장치가 이미 있으면 철판을 다시 쓰지 않고 바라보는 방향만 바꾼다.
- */
+/** 컨베이어는 그대로 둔다. 입력기는 넣을 건물 쪽, 출력기는 물건이 나오는 쪽에 붙인다. */
 export function commitPort(
   world: World,
   storages: Record<string, Storage>,
@@ -236,22 +230,9 @@ export function commitPort(
 ): { world: World; storages: Record<string, Storage> } | null {
   if (portBlock(world, storages, plan, placement.x, placement.y) !== 'none') return null
   const belt = structureAt(world, placement.x, placement.y)
-  if (!belt || belt.kind !== 'conveyor') return null
-  if (belt.port === plan.id) {
-    return {
-      world: {
-        ...world,
-        structures: world.structures.map((structure) =>
-          structure.id === belt.id ? { ...structure, portDir } : structure,
-        ),
-      },
-      storages,
-    }
-  }
-
   const payerId = fundingStorage(world, storages, plan, placement.x, placement.y)
   const spent = payerId ? spend(storages[payerId], plan.cost) : null
-  if (!payerId || !spent) return null
+  if (!belt || !payerId || !spent) return null
 
   return releaseEmptyStashes(
     {
@@ -264,50 +245,65 @@ export function commitPort(
   )
 }
 
-export type ConveyorTileStatus = 'place' | 'replace' | 'occupied' | 'short' | 'range'
+export type ConveyorTileStatus = 'place' | 'occupied' | 'short' | 'range'
 
 export interface ConveyorTilePlan extends Placement {
   status: ConveyorTileStatus
 }
 
+export interface DirectedPlacement extends Placement {
+  dir: Direction
+}
+
 /**
- * 드래그의 긴 축으로 한 줄을 만든다. 가로·세로가 같으면 가로를 따른다.
- * 같은 칸에서 손 떼면 방향이 없으므로 null.
+ * 시작에서 끝까지 한 줄을 만든다. 긴 축을 먼저 가고 짧은 축으로 한 번 꺾는다.
+ * 두 축 길이가 같으면 가로를 먼저 간다. 같은 칸에서 손 떼면 null.
+ * 각 칸은 다음 칸을 바라보고, 마지막 칸은 그 줄의 진행 방향을 유지한다.
  */
-export function straightConveyorLine(
-  start: Placement,
-  end: Placement,
-): { tiles: Placement[]; dir: Direction } | null {
+export function conveyorDragLine(start: Placement, end: Placement): DirectedPlacement[] | null {
   const dx = end.x - start.x
   const dy = end.y - start.y
   if (dx === 0 && dy === 0) return null
 
+  const hDir: Direction = dx > 0 ? 'east' : 'west'
+  const vDir: Direction = dy > 0 ? 'south' : 'north'
+  const hStep = Math.sign(dx)
+  const vStep = Math.sign(dy)
+
+  if (dy === 0) return inclusive(start.x, end.x, hStep, (x) => ({ x, y: start.y, dir: hDir }))
+  if (dx === 0) return inclusive(start.y, end.y, vStep, (y) => ({ x: start.x, y, dir: vDir }))
+
   if (Math.abs(dx) >= Math.abs(dy)) {
-    const step = dx > 0 ? 1 : -1
-    const tiles: Placement[] = []
-    for (let x = start.x; x !== end.x + step; x += step) tiles.push({ x, y: start.y })
-    return { tiles, dir: dx > 0 ? 'east' : 'west' }
+    return [
+      ...exclusive(start.x, end.x, hStep, (x) => ({ x, y: start.y, dir: hDir })),
+      ...inclusive(start.y, end.y, vStep, (y) => ({ x: end.x, y, dir: vDir })),
+    ]
   }
 
-  const step = dy > 0 ? 1 : -1
-  const tiles: Placement[] = []
-  for (let y = start.y; y !== end.y + step; y += step) tiles.push({ x: start.x, y })
-  return { tiles, dir: dy > 0 ? 'south' : 'north' }
+  return [
+    ...exclusive(start.y, end.y, vStep, (y) => ({ x: start.x, y, dir: vDir })),
+    ...inclusive(start.x, end.x, hStep, (x) => ({ x, y: end.y, dir: hDir })),
+  ]
 }
 
-/**
- * 줄에서 놓을 칸과 방향을 바꿀 칸.
- * 이미 있는 벨트는 비용을 쓰지 않는다. 빈 칸에서 쓴 컨베이어는 뒤 칸 계산에 반영한다.
- */
-export function planConveyorLine(
+function exclusive(from: number, until: number, step: number, at: (value: number) => DirectedPlacement) {
+  const tiles: DirectedPlacement[] = []
+  for (let value = from; value !== until; value += step) tiles.push(at(value))
+  return tiles
+}
+
+function inclusive(from: number, to: number, step: number, at: (value: number) => DirectedPlacement) {
+  return exclusive(from, to + step, step, at)
+}
+
+/** 줄에서 실제로 놓을 칸. 앞칸에서 쓴 컨베이어는 뒤 칸 계산에 반영한다. */
+export function planConveyorLine<T extends Placement>(
   world: World,
   storages: Record<string, Storage>,
-  tiles: Placement[],
-): ConveyorTilePlan[] {
+  tiles: T[],
+): (T & ConveyorTilePlan)[] {
   let funds = storages
   return tiles.map((tile) => {
-    const belt = structureAt(world, tile.x, tile.y)
-    if (belt?.kind === 'conveyor') return { ...tile, status: 'replace' }
     if (!footprintFree(world, tile.x, tile.y, 1, 1)) return { ...tile, status: 'occupied' }
     const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
     if (!payerId) {
@@ -321,30 +317,20 @@ export function planConveyorLine(
   })
 }
 
-/**
- * 빈 칸은 드래그 방향으로 짓고, 이미 있는 벨트는 그 방향으로 바꾼다.
- * 새 칸만 반경 안의 저장소에서 컨베이어 1개를 뺀다. 벨트의 입력기·출력기는 유지한다.
- */
+/** 빈 칸만 놓고, 칸마다 줄이 정한 방향을 따른다. 칸마다 반경 안의 저장소에서 컨베이어 1개를 뺀다. */
 export function commitConveyorLine(
   world: World,
   storages: Record<string, Storage>,
-  tiles: Placement[],
-  dir: Direction,
+  tiles: DirectedPlacement[],
 ): { world: World; storages: Record<string, Storage> } | null {
   const planned = planConveyorLine(world, storages, tiles)
-  if (!planned.some((tile) => tile.status === 'place' || tile.status === 'replace')) return null
+  if (!planned.some((tile) => tile.status === 'place')) return null
 
   let funds = storages
   const nextTiles = world.tiles.slice()
   const added: Structure[] = []
-  const turned = new Set<string>()
 
   for (const tile of planned) {
-    if (tile.status === 'replace') {
-      const belt = structureAt(world, tile.x, tile.y)
-      if (belt?.kind === 'conveyor') turned.add(belt.id)
-      continue
-    }
     if (tile.status !== 'place') continue
     const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
     const spent = payerId ? spend(funds[payerId], CONVEYOR_PLAN.cost) : null
@@ -358,19 +344,16 @@ export function commitConveyorLine(
       y: tile.y,
       w: 1,
       h: 1,
-      dir,
+      dir: tile.dir,
     }
     added.push(structure)
     const index = tile.y * world.size + tile.x
     nextTiles[index] = { ...nextTiles[index], structureId: structure.id, tree: false }
   }
 
-  if (added.length === 0 && turned.size === 0) return null
-  const structures = world.structures.map((structure) =>
-    turned.has(structure.id) ? { ...structure, dir } : structure,
-  )
+  if (added.length === 0) return null
   return releaseEmptyStashes(
-    { ...world, tiles: nextTiles, structures: [...structures, ...added] },
+    { ...world, tiles: nextTiles, structures: [...world.structures, ...added] },
     funds,
   )
 }

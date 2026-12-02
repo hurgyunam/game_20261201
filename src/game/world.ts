@@ -36,6 +36,18 @@ export function turnDirection(direction: Direction): Direction {
   return DIRECTION_ORDER[(index + 1) % DIRECTION_ORDER.length]
 }
 
+const OPPOSITE_DIRECTION: Record<Direction, Direction> = {
+  north: 'south',
+  east: 'west',
+  south: 'north',
+  west: 'east',
+}
+
+/** 나온 쪽의 반대. 출력기 화살표 뒤에 있는 건물을 찾을 때 쓴다. */
+export function oppositeDirection(direction: Direction): Direction {
+  return OPPOSITE_DIRECTION[direction]
+}
+
 /** 컨베이어 칸 위에 올린 장치. 입력기는 벨트 물건을 넣고, 출력기는 건물에서 꺼낸다. */
 export type PortKind = 'input' | 'output'
 
@@ -51,7 +63,7 @@ export interface Structure {
   dir?: Direction
   /** 이 컨베이어 칸에 올린 입력기 또는 출력기. */
   port?: PortKind
-  /** 장치가 바라보는 쪽. 그 칸의 건물과 물건을 주고받는다. */
+  /** 입력기는 넣을 건물 쪽. 출력기는 건물에서 물건이 나오는 쪽. */
   portDir?: Direction
   /** 철거로 생긴 임시 보관함. 안이 비면 칸과 함께 사라진다. */
   temporary?: boolean

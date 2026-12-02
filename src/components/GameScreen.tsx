@@ -1,13 +1,15 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
+  conveyorDragLine,
   planConveyorLine,
-  straightConveyorLine,
   fundableStructures,
   placementBlock,
   type BuildingPlan,
   type ConveyorTilePlan,
+  type DirectedPlacement,
   type Placement,
 } from '../game/build'
+import type { ItemId } from '../game/items'
 import { VIEWPORT_TILES } from '../game/layout'
 import { CONSTRUCTION_RADIUS, type Storage } from '../game/storage'
 import { clampCamera, structureAt, type Camera, type Direction, type World } from '../game/world'
@@ -15,6 +17,14 @@ import { ConveyorMark } from './TileFace'
 import { PlacementGhost } from './PlacementGhost'
 import { StructureLayer } from './StructureLayer'
 import { TileView } from './TileView'
+
+export interface BeltCargo {
+  id: string
+  itemId: ItemId
+  tiles: { x: number; y: number }[]
+  born: number
+  duration: number
+}
 
 interface GameScreenProps {
   world: World
@@ -35,7 +45,9 @@ interface GameScreenProps {
   onConfirmPlacement: () => void
   onRotatePlacement: () => void
   onCancelPlacement: () => void
-  onPlaceConveyors: (tiles: Placement[], dir: Direction) => void
+  onPlaceConveyors: (tiles: DirectedPlacement[]) => void
+  cargo: BeltCargo[]
+  belt: Record<string, ItemId>
 }
 
 interface Drag {
@@ -72,6 +84,8 @@ export function GameScreen({
   onRotatePlacement,
   onCancelPlacement,
   onPlaceConveyors,
+  cargo,
+  belt,
 }: GameScreenProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -171,8 +185,8 @@ export function GameScreen({
       const tile = allowTap ? tileAt(event, drag.origin) : null
       setConveyorDraft(null)
       if (!tile) return
-      const line = straightConveyorLine(drag.startTile, tile)
-      if (line) onPlaceConveyors(line.tiles, line.dir)
+      const line = conveyorDragLine(drag.startTile, tile)
+      if (line) onPlaceConveyors(line)
       return
     }
 
@@ -260,8 +274,8 @@ export function GameScreen({
 
   const tx = pan.x - (camera.x - x0) * tilePx
   const ty = pan.y - (camera.y - y0) * tilePx
-  const line = conveyorDraft ? straightConveyorLine(conveyorDraft.start, conveyorDraft.end) : null
-  const conveyorPlan = line ? planConveyorLine(world, storages, line.tiles) : []
+  const line = conveyorDraft ? conveyorDragLine(conveyorDraft.start, conveyorDraft.end) : null
+  const conveyorPlan = line ? planConveyorLine(world, storages, line) : []
   const block = plan && placement ? placementBlock(world, storages, plan, placement.x, placement.y) : null
   const funders = plan && placement ? fundableStructures(world, storages, plan) : []
   const ghostTop = placement && tilePx > 0 ? (placement.y - camera.y) * tilePx + pan.y : 0
@@ -272,12 +286,14 @@ export function GameScreen({
   const placingLabel = demolishing
     ? '철거. 건물을 터치하면 없애고, 쓴 자원과 안에 있던 것은 반경 안의 가장 가까운 보관함으로 돌려줍니다'
     : conveyor
-    ? '컨베이어 건설. 가로·세로로 끌면 그 방향으로 놓입니다. 이미 있는 벨트는 그 방향으로 바뀝니다'
-    : plan?.id === 'input' || plan?.id === 'output'
-      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 아래 회전으로 바라볼 건물을 정한 뒤 V로 확정합니다. 같은 장치는 방향만 바뀝니다`
-      : plan
-        ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
-        : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
+    ? '컨베이어 건설. 긴 쪽을 먼저 놓고, 짧은 쪽으로 한 번 꺾습니다'
+    : plan?.id === 'output'
+      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 회전으로 건물에서 나오는 방향을 맞춘 뒤 V로 확정합니다`
+      : plan?.id === 'input'
+        ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 회전으로 넣을 건물을 바라보게 한 뒤 V로 확정합니다`
+        : plan
+          ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
+          : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
 
   return (
     <main className="game-screen" aria-label={placingLabel}>
@@ -345,15 +361,31 @@ export function GameScreen({
               </span>
             ))}
             {line &&
-              conveyorPlan.map((tile) => (
+              conveyorPlan.map((tile, index) => (
                 <ConveyorPreview
                   key={`preview-${tile.x}:${tile.y}`}
                   tile={tile}
-                  dir={line.dir}
+                  dir={line[index].dir}
                   left={(tile.x - x0) * tilePx}
                   top={(tile.y - y0) * tilePx}
                   size={tilePx}
                 />
+              ))}
+            {tilePx > 0 &&
+              restingCargo(world, belt, cargo).map((item) => (
+                <BeltRest
+                  key={item.id}
+                  itemId={item.itemId}
+                  x={item.x}
+                  y={item.y}
+                  originX={x0}
+                  originY={y0}
+                  tilePx={tilePx}
+                />
+              ))}
+            {tilePx > 0 &&
+              cargo.map((item) => (
+                <BeltItem key={item.id} cargo={item} originX={x0} originY={y0} tilePx={tilePx} />
               ))}
             {plan && placement && block && (
               <PlacementGhost
@@ -374,7 +406,7 @@ export function GameScreen({
         )}
         {conveyor && (
           <div className="conveyor-hint">
-            <p>가로·세로로 끌면 그 방향으로 놓입니다. 이미 있는 벨트는 그 방향으로 바뀝니다</p>
+            <p>긴 쪽을 먼저 놓고, 짧은 쪽으로 한 번 꺾습니다</p>
             <button type="button" data-placement-control="" onClick={onCancelPlacement}>
               끝내기
             </button>
@@ -416,9 +448,108 @@ function ConveyorPreview({
       style={{ left, top, width: size, height: size }}
       data-conveyor-preview={tile.status}
     >
-      {(tile.status === 'place' || tile.status === 'replace') && <ConveyorMark direction={dir} />}
+      {tile.status === 'place' && <ConveyorMark direction={dir} />}
     </div>
   )
+}
+
+function restingCargo(world: World, belt: Record<string, ItemId>, cargo: BeltCargo[]) {
+  const arriving = new Set(
+    cargo.map((item) => {
+      const end = item.tiles[item.tiles.length - 1]
+      return end ? `${end.x}:${end.y}` : ''
+    }),
+  )
+  return world.structures.flatMap((structure) => {
+    const itemId = belt[structure.id]
+    if (!itemId || structure.kind !== 'conveyor') return []
+    if (arriving.has(`${structure.x}:${structure.y}`)) return []
+    return [{ id: structure.id, itemId, x: structure.x, y: structure.y }]
+  })
+}
+
+function BeltRest({
+  itemId,
+  x,
+  y,
+  originX,
+  originY,
+  tilePx,
+}: {
+  itemId: ItemId
+  x: number
+  y: number
+  originX: number
+  originY: number
+  tilePx: number
+}) {
+  const size = tilePx * 0.42
+  return (
+    <div
+      className={`belt-cargo swatch-${itemId}`}
+      data-cargo={itemId}
+      style={{
+        width: size,
+        height: size,
+        transform: `translate3d(${(x + 0.5 - originX) * tilePx - size / 2}px, ${(y + 0.5 - originY) * tilePx - size / 2}px, 0)`,
+      }}
+    />
+  )
+}
+
+function BeltItem({
+  cargo,
+  originX,
+  originY,
+  tilePx,
+}: {
+  cargo: BeltCargo
+  originX: number
+  originY: number
+  tilePx: number
+}) {
+  const nodeRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef({ originX, originY, tilePx })
+  viewRef.current = { originX, originY, tilePx }
+
+  useEffect(() => {
+    const node = nodeRef.current
+    if (!node) return
+    let frame = 0
+    const place = (now: number) => {
+      const view = viewRef.current
+      const t = Math.min(1, (now - cargo.born) / cargo.duration)
+      const point = pointAlong(cargo.tiles, t)
+      const size = view.tilePx * 0.42
+      node.style.width = `${size}px`
+      node.style.height = `${size}px`
+      node.style.transform = `translate3d(${(point.x - view.originX) * view.tilePx - size / 2}px, ${(point.y - view.originY) * view.tilePx - size / 2}px, 0)`
+      return t < 1
+    }
+    place(performance.now())
+    const loop = (now: number) => {
+      if (place(now)) frame = requestAnimationFrame(loop)
+    }
+    frame = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(frame)
+  }, [cargo])
+
+  return <div ref={nodeRef} className={`belt-cargo swatch-${cargo.itemId}`} data-cargo={cargo.itemId} />
+}
+
+function pointAlong(tiles: { x: number; y: number }[], t: number) {
+  if (tiles.length === 0) return { x: 0, y: 0 }
+  const last = tiles[tiles.length - 1]
+  if (tiles.length === 1 || t >= 1) return { x: last.x + 0.5, y: last.y + 0.5 }
+  const scaled = t * (tiles.length - 1)
+  const index = Math.min(tiles.length - 2, Math.floor(scaled))
+  const local = scaled - index
+  const from = tiles[index]
+  const to = tiles[index + 1]
+  return {
+    x: from.x + 0.5 + (to.x - from.x) * local,
+    y: from.y + 0.5 + (to.y - from.y) * local,
+  }
 }
 
 function isPlacementControl(target: EventTarget | null) {

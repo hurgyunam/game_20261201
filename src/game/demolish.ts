@@ -35,16 +35,19 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
     return { state, removedId: null, notice: '임시 보관함은 안을 비우면 사라집니다' }
   }
 
-  const refund = refundOf(state, structure)
+  const carried = structure.kind === 'conveyor' ? state.belt?.[structure.id] : undefined
+  const refund = withCarried(refundOf(state, structure), carried)
   const receiver = nearestStorage(state.world, state.storages, structure)
   let world = eraseStructure(state.world, structure)
   const storages: Record<string, Storage> = { ...state.storages }
   delete storages[structure.id]
   const assemblers: Record<string, AssemblerState> = { ...state.assemblers }
   delete assemblers[structure.id]
+  const belt = { ...(state.belt ?? {}) }
+  delete belt[structure.id]
 
   if (refund.length === 0) {
-    return { state: { world, storages, assemblers }, removedId: structure.id, notice: null }
+    return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
   }
 
   if (receiver) {
@@ -53,13 +56,20 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
       for (const item of refund) storage = addItem(storage, item.id, item.count)
       storages[receiver.id] = storage
     }
-    return { state: { world, storages, assemblers }, removedId: structure.id, notice: null }
+    return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
   }
 
   const placed = placeStash(world, structure.x, structure.y, refund)
   world = placed.world
   storages[placed.storage.id] = placed.storage
-  return { state: { world, storages, assemblers }, removedId: structure.id, notice: null }
+  return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
+}
+
+function withCarried(refund: BuildCost[], itemId: ItemId | undefined): BuildCost[] {
+  if (!itemId) return refund
+  const found = refund.find((item) => item.id === itemId)
+  if (!found) return [...refund, { id: itemId, count: 1 }]
+  return refund.map((item) => (item.id === itemId ? { ...item, count: item.count + 1 } : item))
 }
 
 function refundOf(state: StartedGame, structure: Structure): BuildCost[] {

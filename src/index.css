@@ -375,6 +375,18 @@ button {
   transform: rotate(180deg);
 }
 
+.belt-cargo {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgba(8, 12, 10, 0.72),
+    0 2px 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
 .deposit-amount {
   position: absolute;
   z-index: 3;
@@ -396,8 +408,7 @@ button {
   pointer-events: none;
 }
 
-.conveyor-preview.is-place,
-.conveyor-preview.is-replace {
+.conveyor-preview.is-place {
   background: rgba(196, 165, 116, 0.35);
   box-shadow: inset 0 0 0 2px #f2b544;
 }

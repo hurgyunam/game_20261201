@@ -7,6 +7,8 @@ export interface StartedGame {
   world: World
   storages: Record<string, Storage>
   assemblers: Record<string, AssemblerState>
+  /** 컨베이어 칸에 올라 있는 항목. 칸마다 하나. */
+  belt: Record<string, ItemId>
 }
 
 /** 커맨드 센터를 두고, 주변에서 자원을 걷어 그 보관함에만 넣은 뒤 시작 물자를 더한다. */
@@ -30,7 +32,7 @@ export function startGame(): StartedGame {
     }
   }
 
-  return { world, storages, assemblers: {} }
+  return { world, storages, assemblers: {}, belt: {} }
 }
 
 interface Spot {

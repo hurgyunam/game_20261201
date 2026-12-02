@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AssemblerPopup } from './components/AssemblerPopup'
 import { BottomNavigator } from './components/BottomNavigator'
-import { GameScreen } from './components/GameScreen'
+import { GameScreen, type BeltCargo } from './components/GameScreen'
 import { Hud } from './components/Hud'
 import { StoragePopup } from './components/StoragePopup'
 import { emptyAssembler, selectAssemblerRecipe } from './game/assembler'
@@ -19,11 +19,12 @@ import {
   suggestPlacement,
   type BuildTool,
   type BuildingPlan,
+  type DirectedPlacement,
   type Placement,
 } from './game/build'
 import { craft, type Recipe } from './game/craft'
 import { demolishAt } from './game/demolish'
-import { MINING_MS, stepLogistics } from './game/logistics'
+import { MINING_MS, stepLogistics, type Shipment } from './game/logistics'
 import type { MenuTab } from './game/menus'
 import { startGame } from './game/start'
 import { releaseEmptyStashes } from './game/storage'
@@ -52,6 +53,8 @@ export default function App() {
   const [assemblerAlert, setAssemblerAlert] = useState<string | null>(null)
   const [demolishing, setDemolishing] = useState(false)
   const [demolishNote, setDemolishNote] = useState<string | null>(null)
+  const [cargo, setCargo] = useState<BeltCargo[]>([])
+  const shipped = useRef<Shipment[]>([])
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
   const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
   const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
@@ -59,10 +62,40 @@ export default function App() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setGame((current) => stepLogistics(current))
+      setGame((current) => {
+        const next = stepLogistics(current)
+        shipped.current = next.shipments
+        return next.state
+      })
+      const batch = shipped.current
+      shipped.current = []
+      if (batch.length === 0) return
+      const now = performance.now()
+      setCargo((items) => [
+        ...items.filter((item) => now - item.born < item.duration),
+        ...batch.map((shipment, index) => ({
+          id: `${now}-${index}-${shipment.itemId}`,
+          itemId: shipment.itemId,
+          tiles: shipment.tiles,
+          born: now,
+          duration: MINING_MS,
+        })),
+      ])
     }, MINING_MS)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (cargo.length === 0) return
+    const timer = window.setInterval(() => {
+      const now = performance.now()
+      setCargo((items) => {
+        const alive = items.filter((item) => now - item.born < item.duration)
+        return alive.length === items.length ? items : alive
+      })
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [cargo.length])
 
   useEffect(() => {
     if (!buildTool && !demolishing) return
@@ -186,26 +219,27 @@ export default function App() {
       if (isPortPlan(currentPlan)) {
         const next = commitPort(current.world, current.storages, currentPlan, currentPlacement, currentFacing)
         if (!next) return current
-        return { ...next, assemblers: current.assemblers }
+        return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
       }
       const next = commitPlacement(current.world, current.storages, currentPlan, currentPlacement)
       if (!next) return current
       const built = next.world.structures[next.world.structures.length - 1]
-      if (built?.kind !== 'assembler') return { ...next, assemblers: current.assemblers }
+      if (built?.kind !== 'assembler') return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
       return {
         ...next,
         assemblers: { ...current.assemblers, [built.id]: emptyAssembler(built.id) },
+        belt: current.belt ?? {},
       }
     })
     setBuildTool(null)
     setPlacement(null)
   }
 
-  function placeConveyors(tiles: Placement[], dir: Direction) {
+  function placeConveyors(tiles: DirectedPlacement[]) {
     setGame((current) => {
-      const next = commitConveyorLine(current.world, current.storages, tiles, dir)
+      const next = commitConveyorLine(current.world, current.storages, tiles)
       if (!next) return current
-      return { ...next, assemblers: current.assemblers }
+      return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
     })
   }
 
@@ -236,6 +270,8 @@ export default function App() {
             setPlacement(null)
           }}
           onPlaceConveyors={placeConveyors}
+          cargo={cargo}
+          belt={game.belt ?? {}}
         />
         <BottomNavigator
           tab={menu}

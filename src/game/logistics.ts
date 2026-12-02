@@ -10,40 +10,54 @@ import {
 import { DEPOSIT_ITEM, ITEM_ORDER, type ItemId } from './items'
 import { addItem, releaseEmptyStashes, spend, type Storage } from './storage'
 import type { StartedGame } from './start'
-import { DIRECTION_STEP, structureAt, type Structure, type World } from './world'
+import { DIRECTION_STEP, oppositeDirection, structureAt, type Direction, type Structure, type World } from './world'
 
 /** 채굴 한 번의 간격. 출력기가 연결된 채굴기만 바닥을 1 줄인다. */
 export const MINING_MS = 1000
 
+export interface Shipment {
+  itemId: ItemId
+  /** 한 칸 이동. 도착 칸은 벨트 위이거나, 입력기가 받아 간 칸이다. */
+  tiles: { x: number; y: number }[]
+}
+
+export interface LogisticsStep {
+  state: StartedGame
+  shipments: Shipment[]
+}
+
 /**
- * 출력기가 바라보는 건물에서 항목 하나를 꺼내 벨트 진행 방향으로 보낸다.
- * 입력기가 그 물건을 받아, 바라보는 건물에 넣는다. 받지 못하면 다음 입력기로 넘어간다.
+ * 출력기만 있어도 빈 칸에 항목 하나를 올린다. 화살표는 건물에서 나오는 방향이다.
+ * 벨트 위 항목은 한 번에 한 칸 진행한다. 다음 칸이 없거나 차 있으면 그 자리에서 멈춘다.
+ * 입력기가 받을 수 있으면 그 건물로 들어가고, 아니면 벨트에 남는다.
  * 상자·커맨드 센터에서는 보관함 순서의 마지막 종류부터 하나씩 꺼낸다.
  * 출력기가 여러 개면 더 위·더 왼쪽부터 작동한다.
  */
-export function stepLogistics(state: StartedGame): StartedGame {
+export function stepLogistics(state: StartedGame): LogisticsStep {
   let assemblers = advanceAll(state.assemblers)
   let storages = state.storages
   let world = state.world
 
-  for (const port of outputPorts(world)) {
-    const next = pullOne(world, storages, assemblers, port)
-    if (!next) continue
-    world = next.world
-    storages = next.storages
-    assemblers = next.assemblers
-  }
-
-  assemblers = startReady(assemblers)
+  const sourceBelt = state.belt ?? {}
+  const moved = moveBelt(world, storages, assemblers, sourceBelt)
+  const spawned = spawnOutputs(world, moved.storages, moved.assemblers, moved.belt)
+  world = spawned.world
+  storages = spawned.storages
+  assemblers = startReady(spawned.assemblers)
   const released = releaseEmptyStashes(world, storages)
+  const belt = spawned.belt
   if (
     released.world === state.world &&
     released.storages === state.storages &&
-    assemblers === state.assemblers
+    assemblers === state.assemblers &&
+    belt === sourceBelt
   ) {
-    return state
+    return { state, shipments: moved.shipments }
   }
-  return { world: released.world, storages: released.storages, assemblers }
+  return {
+    state: { world: released.world, storages: released.storages, assemblers, belt },
+    shipments: moved.shipments,
+  }
 }
 
 function advanceAll(assemblers: Record<string, AssemblerState>) {
@@ -76,21 +90,6 @@ function startReady(assemblers: Record<string, AssemblerState>) {
   return next
 }
 
-function pullOne(
-  world: World,
-  storages: Record<string, Storage>,
-  assemblers: Record<string, AssemblerState>,
-  port: Structure,
-): StartedGame | null {
-  const offer = offerFrom(world, storages, assemblers, port)
-  if (!offer) return null
-  const sent = deliverAlongBelt(world, storages, assemblers, port, offer.itemId)
-  if (!sent.accepted) return null
-  const taken = offer.take({ world, storages: sent.storages, assemblers: sent.assemblers })
-  if (!taken) return null
-  return taken
-}
-
 interface Offer {
   itemId: ItemId
   take: (state: StartedGame) => StartedGame | null
@@ -102,7 +101,7 @@ function offerFrom(
   assemblers: Record<string, AssemblerState>,
   port: Structure,
 ): Offer | null {
-  const source = facedStructure(world, port)
+  const source = neighborStructure(world, port, port.portDir ? oppositeDirection(port.portDir) : null)
   if (!source) return null
 
   if (source.kind === 'miner') {
@@ -114,10 +113,12 @@ function offerFrom(
       itemId,
       take: (state) => {
         const tiles = state.world.tiles.slice()
-        const amount = deposit.amount - 1
+        const current = tiles[spot.index]?.deposit
+        if (!current || current.amount <= 0) return null
+        const amount = current.amount - 1
         tiles[spot.index] = {
           ...tiles[spot.index],
-          deposit: amount > 0 ? { kind: deposit.kind, amount } : null,
+          deposit: amount > 0 ? { kind: current.kind, amount } : null,
         }
         return { ...state, world: { ...state.world, tiles } }
       },
@@ -157,28 +158,131 @@ function offerFrom(
   return null
 }
 
-function deliverAlongBelt(
+/** 앞에 있는 항목부터 한 칸씩 보낸다. 끝이나 찬 칸 앞에서는 그대로 둔다. */
+function moveBelt(
   world: World,
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
-  start: Structure,
-  itemId: ItemId,
+  belt: Record<string, ItemId>,
 ) {
+  const shipments: Shipment[] = []
+  const occupied = Object.entries(belt).filter((entry): entry is [string, ItemId] => Boolean(entry[1]))
+  if (occupied.length === 0) return { belt, storages, assemblers, shipments }
+
+  const structures = new Map(world.structures.map((structure) => [structure.id, structure]))
+  const ordered = occupied
+    .map(([id, itemId]) => ({ id, itemId, structure: structures.get(id) }))
+    .filter((entry): entry is { id: string; itemId: ItemId; structure: Structure } =>
+      Boolean(entry.structure && entry.structure.kind === 'conveyor'),
+    )
+    .sort(
+      (a, b) => flowDistance(world, a.structure) - flowDistance(world, b.structure) || byPosition(a.structure, b.structure),
+    )
+
+  let nextBelt = belt
+  let changed = false
+  const write = () => {
+    if (changed) return
+    nextBelt = { ...belt }
+    changed = true
+  }
+
+  for (const entry of ordered) {
+    const tile = entry.structure
+    const itemId = nextBelt[entry.id]
+    if (!itemId) continue
+    if (tile.port === 'input') {
+      const inserted = insertAt(world, storages, assemblers, tile, itemId)
+      if (inserted) {
+        write()
+        delete nextBelt[entry.id]
+        storages = inserted.storages
+        assemblers = inserted.assemblers
+        continue
+      }
+    }
+    if (!tile.dir) continue
+    const step = DIRECTION_STEP[tile.dir]
+    const next = structureAt(world, tile.x + step.x, tile.y + step.y)
+    if (!next || next.kind !== 'conveyor' || nextBelt[next.id]) continue
+    write()
+    delete nextBelt[entry.id]
+    if (next.port === 'input') {
+      const inserted = insertAt(world, storages, assemblers, next, itemId)
+      if (inserted) {
+        storages = inserted.storages
+        assemblers = inserted.assemblers
+        shipments.push({
+          itemId,
+          tiles: [
+            { x: tile.x, y: tile.y },
+            { x: next.x, y: next.y },
+          ],
+        })
+        continue
+      }
+    }
+    nextBelt[next.id] = itemId
+    shipments.push({
+      itemId,
+      tiles: [
+        { x: tile.x, y: tile.y },
+        { x: next.x, y: next.y },
+      ],
+    })
+  }
+
+  if (ordered.length !== occupied.length) {
+    write()
+    for (const [id] of occupied) {
+      const structure = structures.get(id)
+      if (!structure || structure.kind !== 'conveyor') delete nextBelt[id]
+    }
+  }
+
+  return { belt: changed ? nextBelt : belt, storages, assemblers, shipments }
+}
+
+/** 출력기 칸이 비어 있으면 건물에서 항목 하나를 그 칸에 올린다. */
+function spawnOutputs(
+  world: World,
+  storages: Record<string, Storage>,
+  assemblers: Record<string, AssemblerState>,
+  belt: Record<string, ItemId>,
+) {
+  let nextBelt = belt
+  let changed = false
+  for (const port of outputPorts(world)) {
+    if (nextBelt[port.id]) continue
+    const offer = offerFrom(world, storages, assemblers, port)
+    if (!offer) continue
+    const taken = offer.take({ world, storages, assemblers, belt: nextBelt })
+    if (!taken) continue
+    world = taken.world
+    storages = taken.storages
+    assemblers = taken.assemblers
+    if (!changed) {
+      nextBelt = { ...nextBelt }
+      changed = true
+    }
+    nextBelt[port.id] = offer.itemId
+  }
+  return { world, storages, assemblers, belt: changed ? nextBelt : belt }
+}
+
+function flowDistance(world: World, structure: Structure) {
+  let steps = 0
+  let current = structure
   const seen = new Set<string>()
-  let current = start
-  while (current.kind === 'conveyor' && current.dir) {
-    if (seen.has(current.id)) return { storages, assemblers, accepted: false }
+  while (current.kind === 'conveyor' && current.dir && !seen.has(current.id)) {
     seen.add(current.id)
     const step = DIRECTION_STEP[current.dir]
     const next = structureAt(world, current.x + step.x, current.y + step.y)
-    if (!next || next.kind !== 'conveyor') return { storages, assemblers, accepted: false }
-    if (next.port === 'input') {
-      const inserted = insertAt(world, storages, assemblers, next, itemId)
-      if (inserted) return { ...inserted, accepted: true }
-    }
+    if (!next || next.kind !== 'conveyor') return steps
+    steps += 1
     current = next
   }
-  return { storages, assemblers, accepted: false }
+  return steps
 }
 
 function insertAt(
@@ -188,7 +292,7 @@ function insertAt(
   port: Structure,
   itemId: ItemId,
 ) {
-  const target = facedStructure(world, port)
+  const target = neighborStructure(world, port, port.portDir ?? null)
   if (!target || target.id === port.id) return null
   if (target.kind === 'chest' || target.kind === 'command-center') {
     const storage = storages[target.id]
@@ -202,9 +306,9 @@ function insertAt(
   return { storages, assemblers: { ...assemblers, [target.id]: inserted.state } }
 }
 
-function facedStructure(world: World, port: Structure) {
-  if (!port.portDir) return null
-  const step = DIRECTION_STEP[port.portDir]
+function neighborStructure(world: World, port: Structure, direction: Direction | null) {
+  if (!direction) return null
+  const step = DIRECTION_STEP[direction]
   return structureAt(world, port.x + step.x, port.y + step.y)
 }
 
