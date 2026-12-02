@@ -1,4 +1,5 @@
-import { MAP_OVERVIEW_TILES, VIEWPORT_TILES } from '../game/layout'
+import { useState } from 'react'
+import { MAP_ZOOM_SPANS, VIEWPORT_TILES } from '../game/layout'
 import { CONSTRUCTION_RADIUS } from '../game/storage'
 import { mapWindowOrigin, structureAt, type Camera, type World } from '../game/world'
 import { StructureLayer } from './StructureLayer'
@@ -10,12 +11,14 @@ interface MapMenuProps {
 }
 
 export function MapMenu({ world, camera }: MapMenuProps) {
-  const origin = mapWindowOrigin(camera, world.size)
+  const [zoom, setZoom] = useState(0)
+  const span = Math.min(MAP_ZOOM_SPANS[zoom], world.size)
+  const origin = mapWindowOrigin(camera, world.size, span)
   const command = world.structures.find((structure) => structure.kind === 'command-center')
   const cells = []
 
-  for (let y = 0; y < MAP_OVERVIEW_TILES; y++) {
-    for (let x = 0; x < MAP_OVERVIEW_TILES; x++) {
+  for (let y = 0; y < span; y++) {
+    for (let x = 0; x < span; x++) {
       const wx = origin.x + x
       const wy = origin.y + y
       const tile = world.tiles[wy * world.size + wx]
@@ -36,10 +39,10 @@ export function MapMenu({ world, camera }: MapMenuProps) {
       <div
         className="map-board"
         role="img"
-        aria-label="주변 지도. 금색 테두리는 지금 보이는 화면이고, 점선 원 안은 커맨드 센터 자원으로 건설할 수 있는 범위다"
+        aria-label={`${span}×${span} 지도. 금색 테두리는 지금 보이는 화면이고, 점선 원 안은 커맨드 센터 자원으로 건설할 수 있는 범위다`}
         style={{
-          gridTemplateColumns: `repeat(${MAP_OVERVIEW_TILES}, 1fr)`,
-          gridTemplateRows: `repeat(${MAP_OVERVIEW_TILES}, 1fr)`,
+          gridTemplateColumns: `repeat(${span}, 1fr)`,
+          gridTemplateRows: `repeat(${span}, 1fr)`,
         }}
       >
         {cells}
@@ -47,29 +50,47 @@ export function MapMenu({ world, camera }: MapMenuProps) {
           world={world}
           originX={origin.x}
           originY={origin.y}
-          columns={MAP_OVERVIEW_TILES}
-          rows={MAP_OVERVIEW_TILES}
+          columns={span}
+          rows={span}
         />
         {command && (
           <div
             className="map-range"
             style={{
-              left: `${((command.x + command.w / 2 - CONSTRUCTION_RADIUS - origin.x) / MAP_OVERVIEW_TILES) * 100}%`,
-              top: `${((command.y + command.h / 2 - CONSTRUCTION_RADIUS - origin.y) / MAP_OVERVIEW_TILES) * 100}%`,
-              width: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
-              height: `${((CONSTRUCTION_RADIUS * 2) / MAP_OVERVIEW_TILES) * 100}%`,
+              left: `${((command.x + command.w / 2 - CONSTRUCTION_RADIUS - origin.x) / span) * 100}%`,
+              top: `${((command.y + command.h / 2 - CONSTRUCTION_RADIUS - origin.y) / span) * 100}%`,
+              width: `${((CONSTRUCTION_RADIUS * 2) / span) * 100}%`,
+              height: `${((CONSTRUCTION_RADIUS * 2) / span) * 100}%`,
             }}
           />
         )}
         <div
           className="map-view-frame"
           style={{
-            left: `${((camera.x - origin.x) / MAP_OVERVIEW_TILES) * 100}%`,
-            top: `${((camera.y - origin.y) / MAP_OVERVIEW_TILES) * 100}%`,
-            width: `${(VIEWPORT_TILES / MAP_OVERVIEW_TILES) * 100}%`,
-            height: `${(VIEWPORT_TILES / MAP_OVERVIEW_TILES) * 100}%`,
+            left: `${((camera.x - origin.x) / span) * 100}%`,
+            top: `${((camera.y - origin.y) / span) * 100}%`,
+            width: `${(VIEWPORT_TILES / span) * 100}%`,
+            height: `${(VIEWPORT_TILES / span) * 100}%`,
           }}
         />
+      </div>
+      <div className="map-zoom" role="group" aria-label="지도 확대 축소">
+        <button
+          type="button"
+          aria-label="확대"
+          disabled={zoom === 0}
+          onClick={() => setZoom((current) => current - 1)}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          aria-label="축소"
+          disabled={zoom === MAP_ZOOM_SPANS.length - 1}
+          onClick={() => setZoom((current) => current + 1)}
+        >
+          −
+        </button>
       </div>
     </div>
   )

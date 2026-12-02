@@ -170,14 +170,19 @@ export function initialCamera(world: World): Camera {
   return clampCamera({ x, y }, world.size)
 }
 
-/** 지도 메뉴가 그리는 21×21 창의 왼쪽 위. 현재 시점을 가운데로 두되 월드 밖으로 나가지 않는다. */
-export function mapWindowOrigin(camera: Camera, worldSize: number): Camera {
+/** 지도 메뉴가 그리는 창의 왼쪽 위. 현재 시점을 가운데로 두되 월드 밖으로 나가지 않는다. */
+export function mapWindowOrigin(
+  camera: Camera,
+  worldSize: number,
+  span = MAP_OVERVIEW_TILES,
+): Camera {
+  const window = Math.min(span, worldSize)
   const centerX = camera.x + (VIEWPORT_TILES - 1) / 2
   const centerY = camera.y + (VIEWPORT_TILES - 1) / 2
-  const max = Math.max(0, worldSize - MAP_OVERVIEW_TILES)
+  const max = Math.max(0, worldSize - window)
   return {
-    x: clamp(Math.round(centerX - (MAP_OVERVIEW_TILES - 1) / 2), 0, max),
-    y: clamp(Math.round(centerY - (MAP_OVERVIEW_TILES - 1) / 2), 0, max),
+    x: clamp(Math.round(centerX - (window - 1) / 2), 0, max),
+    y: clamp(Math.round(centerY - (window - 1) / 2), 0, max),
   }
 }
 
