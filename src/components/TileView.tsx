@@ -21,6 +21,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler 
     `tile-${shade}`,
     occupied?.kind === 'command-center' ? 'has-command' : '',
     occupied?.kind === 'chest' ? 'has-chest' : '',
+    occupied?.temporary ? 'is-stash' : '',
     occupied?.kind === 'miner' ? 'has-miner' : '',
     occupied?.kind === 'assembler' ? 'has-assembler' : '',
     occupied?.kind === 'conveyor' ? 'has-conveyor' : '',

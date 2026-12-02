@@ -1,6 +1,6 @@
 import type { ItemId } from './items'
 import { ITEM_LABEL, ITEM_ORDER } from './items'
-import type { StructureKind } from './world'
+import type { StructureKind, World } from './world'
 
 /** 건설이 가능한 거리(칸). 필요한 자원이 있는 저장소 중심에서 이 원 밖이면 건설 자체가 되지 않는다. */
 export const CONSTRUCTION_RADIUS = 5
@@ -63,4 +63,26 @@ export function spend(storage: Storage, cost: Array<{ id: ItemId; count: number 
 
 function stackCount(storage: Storage, id: ItemId) {
   return storage.stacks.find((stack) => stack.id === id)?.count ?? 0
+}
+
+/** 안이 빈 임시 보관함은 칸에서 치운다. 물건이 남아 있으면 그대로 둔다. */
+export function releaseEmptyStashes(world: World, storages: Record<string, Storage>) {
+  const emptyIds = world.structures
+    .filter((structure) => structure.temporary && (storages[structure.id]?.stacks.length ?? 0) === 0)
+    .map((structure) => structure.id)
+  if (emptyIds.length === 0) return { world, storages }
+
+  const empty = new Set(emptyIds)
+  const nextStorages = { ...storages }
+  for (const id of emptyIds) delete nextStorages[id]
+  return {
+    world: {
+      ...world,
+      tiles: world.tiles.map((tile) =>
+        tile.structureId && empty.has(tile.structureId) ? { ...tile, structureId: null } : tile,
+      ),
+      structures: world.structures.filter((structure) => !empty.has(structure.id)),
+    },
+    storages: nextStorages,
+  }
 }

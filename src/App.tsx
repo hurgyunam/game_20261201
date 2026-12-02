@@ -22,9 +22,11 @@ import {
   type Placement,
 } from './game/build'
 import { craft, type Recipe } from './game/craft'
+import { demolishAt } from './game/demolish'
 import { MINING_MS, stepLogistics } from './game/logistics'
 import type { MenuTab } from './game/menus'
 import { startGame } from './game/start'
+import { releaseEmptyStashes } from './game/storage'
 import { initialCamera, turnDirection, type Direction } from './game/world'
 
 const STRUCTURE_PLANS = {
@@ -48,6 +50,8 @@ export default function App() {
   const [facing, setFacing] = useState<Direction>('north')
   const [openAssemblerId, setOpenAssemblerId] = useState<string | null>(null)
   const [assemblerAlert, setAssemblerAlert] = useState<string | null>(null)
+  const [demolishing, setDemolishing] = useState(false)
+  const [demolishNote, setDemolishNote] = useState<string | null>(null)
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
   const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
   const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
@@ -61,15 +65,17 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!buildTool) return
+    if (!buildTool && !demolishing) return
     function onKey(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       setBuildTool(null)
       setPlacement(null)
+      setDemolishing(false)
+      setDemolishNote(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [buildTool])
+  }, [buildTool, demolishing])
 
   function openStorageBox(storageId: string) {
     setOpenAssemblerId(null)
@@ -110,14 +116,45 @@ export default function App() {
       if (!storage) return current
       const next = craft(storage, recipe)
       if (!next) return current
-      return { ...current, storages: { ...current.storages, [selectedStorageId]: next } }
+      const released = releaseEmptyStashes(current.world, {
+        ...current.storages,
+        [selectedStorageId]: next,
+      })
+      return { ...current, world: released.world, storages: released.storages }
     })
+  }
+
+  function toggleDemolish() {
+    setOpenStorageId(null)
+    setOpenAssemblerId(null)
+    setAssemblerAlert(null)
+    setBuildTool(null)
+    setPlacement(null)
+    setDemolishNote(null)
+    setDemolishing((current) => !current)
+  }
+
+  function demolishTile(x: number, y: number) {
+    const preview = demolishAt(game, x, y)
+    setDemolishNote(preview.notice)
+    if (!preview.removedId) return
+    const removedId = preview.removedId
+    setGame((current) => {
+      const next = demolishAt(current, x, y)
+      return next.removedId ? next.state : current
+    })
+    setOpenStorageId((id) => (id === removedId ? null : id))
+    setOpenAssemblerId((id) => (id === removedId ? null : id))
+    setAssemblerAlert(null)
+    setSelectedStorageId((id) => (id === removedId ? null : id))
   }
 
   function selectBuild(tool: BuildTool) {
     setOpenStorageId(null)
     setOpenAssemblerId(null)
     setAssemblerAlert(null)
+    setDemolishing(false)
+    setDemolishNote(null)
     if (buildTool === tool) {
       setBuildTool(null)
       setPlacement(null)
@@ -184,6 +221,10 @@ export default function App() {
           placement={placement}
           facing={plan && isPortPlan(plan) ? facing : null}
           conveyor={buildTool === 'conveyor'}
+          demolishing={demolishing}
+          demolishNote={demolishNote}
+          onToggleDemolish={toggleDemolish}
+          onDemolish={demolishTile}
           onCameraChange={setCamera}
           onOpenStorage={openStorageBox}
           onOpenAssembler={openAssemblerBox}

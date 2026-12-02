@@ -8,7 +8,7 @@ import {
   type AssemblerState,
 } from './assembler'
 import { DEPOSIT_ITEM, ITEM_ORDER, type ItemId } from './items'
-import { addItem, spend, type Storage } from './storage'
+import { addItem, releaseEmptyStashes, spend, type Storage } from './storage'
 import type { StartedGame } from './start'
 import { DIRECTION_STEP, structureAt, type Structure, type World } from './world'
 
@@ -35,8 +35,15 @@ export function stepLogistics(state: StartedGame): StartedGame {
   }
 
   assemblers = startReady(assemblers)
-  if (world === state.world && storages === state.storages && assemblers === state.assemblers) return state
-  return { world, storages, assemblers }
+  const released = releaseEmptyStashes(world, storages)
+  if (
+    released.world === state.world &&
+    released.storages === state.storages &&
+    assemblers === state.assemblers
+  ) {
+    return state
+  }
+  return { world: released.world, storages: released.storages, assemblers }
 }
 
 function advanceAll(assemblers: Record<string, AssemblerState>) {

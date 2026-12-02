@@ -24,6 +24,10 @@ interface GameScreenProps {
   placement: Placement | null
   facing: Direction | null
   conveyor: boolean
+  demolishing: boolean
+  demolishNote: string | null
+  onToggleDemolish: () => void
+  onDemolish: (x: number, y: number) => void
   onCameraChange: (camera: Camera) => void
   onOpenStorage: (storageId: string) => void
   onOpenAssembler: (assemblerId: string) => void
@@ -56,6 +60,10 @@ export function GameScreen({
   placement,
   facing,
   conveyor,
+  demolishing,
+  demolishNote,
+  onToggleDemolish,
+  onDemolish,
   onCameraChange,
   onOpenStorage,
   onOpenAssembler,
@@ -171,6 +179,11 @@ export function GameScreen({
     if (!drag.moved) {
       setPan({ x: 0, y: 0 })
       if (!allowTap) return
+      if (demolishing) {
+        const tile = tileAt(event, drag.origin)
+        if (tile) onDemolish(tile.x, tile.y)
+        return
+      }
       if (placement && plan) {
         const tile = tileAt(event, drag.origin)
         if (tile) onMovePlacement(tile.x, tile.y)
@@ -235,8 +248,8 @@ export function GameScreen({
           y={y}
           tile={tile}
           occupied={structureAt(world, x, y)}
-          onOpenStorage={onOpenStorage}
-          onOpenAssembler={onOpenAssembler}
+          onOpenStorage={demolishing ? undefined : onOpenStorage}
+          onOpenAssembler={demolishing ? undefined : onOpenAssembler}
         />,
       )
       if (tile.deposit && tile.deposit.amount > 0) {
@@ -256,10 +269,12 @@ export function GameScreen({
   const viewSize = VIEWPORT_TILES * tilePx
   const actionBand = plan?.id === 'input' || plan?.id === 'output' ? 118 : ACTION_BAND_PX
   const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + actionBand > viewSize && ghostTop >= actionBand
-  const placingLabel = conveyor
-    ? '컨베이어 건설. 가로·세로로 끌면 그 방향으로 놓입니다'
+  const placingLabel = demolishing
+    ? '철거. 건물을 터치하면 없애고, 쓴 자원과 안에 있던 것은 반경 안의 가장 가까운 보관함으로 돌려줍니다'
+    : conveyor
+    ? '컨베이어 건설. 가로·세로로 끌면 그 방향으로 놓입니다. 이미 있는 벨트는 그 방향으로 바뀝니다'
     : plan?.id === 'input' || plan?.id === 'output'
-      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 아래 회전으로 바라볼 건물을 정한 뒤 V로 확정합니다`
+      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 아래 회전으로 바라볼 건물을 정한 뒤 V로 확정합니다. 같은 장치는 방향만 바뀝니다`
       : plan
         ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
         : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
@@ -268,7 +283,14 @@ export function GameScreen({
     <main className="game-screen" aria-label={placingLabel}>
       <div
         ref={viewportRef}
-        className={panning ? 'viewport is-panning' : conveyor ? 'viewport is-drawing' : 'viewport'}
+        className={[
+          'viewport',
+          panning ? 'is-panning' : '',
+          conveyor ? 'is-drawing' : '',
+          demolishing ? 'is-demolishing' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         data-placing={conveyor ? 'conveyor' : (plan?.id ?? '')}
         style={{ ['--viewport-tiles' as string]: VIEWPORT_TILES }}
         onPointerDown={onPointerDown}
@@ -352,13 +374,24 @@ export function GameScreen({
         )}
         {conveyor && (
           <div className="conveyor-hint">
-            <p>가로·세로로 끌면 그 방향으로 놓입니다</p>
+            <p>가로·세로로 끌면 그 방향으로 놓입니다. 이미 있는 벨트는 그 방향으로 바뀝니다</p>
             <button type="button" data-placement-control="" onClick={onCancelPlacement}>
               끝내기
             </button>
           </div>
         )}
       </div>
+      {demolishing && (
+        <p className="demolish-hint">{demolishNote ?? '건물을 터치하면 철거합니다'}</p>
+      )}
+      <button
+        type="button"
+        className={demolishing ? 'demolish-fab is-active' : 'demolish-fab'}
+        aria-pressed={demolishing}
+        onClick={onToggleDemolish}
+      >
+        철거
+      </button>
     </main>
   )
 }
@@ -383,7 +416,7 @@ function ConveyorPreview({
       style={{ left, top, width: size, height: size }}
       data-conveyor-preview={tile.status}
     >
-      {tile.status === 'place' && <ConveyorMark direction={dir} />}
+      {(tile.status === 'place' || tile.status === 'replace') && <ConveyorMark direction={dir} />}
     </div>
   )
 }

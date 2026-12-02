@@ -77,6 +77,7 @@ button {
 }
 
 .game-screen {
+  position: relative;
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -152,6 +153,11 @@ button {
 
 .tile.has-chest {
   box-shadow: inset 0 0 0 2px #c48645;
+}
+
+.tile.is-stash {
+  background-image: linear-gradient(rgba(126, 200, 227, 0.28), rgba(126, 200, 227, 0.28));
+  box-shadow: inset 0 0 0 2px #7ec8e3;
 }
 
 .structure {
@@ -390,7 +396,8 @@ button {
   pointer-events: none;
 }
 
-.conveyor-preview.is-place {
+.conveyor-preview.is-place,
+.conveyor-preview.is-replace {
   background: rgba(196, 165, 116, 0.35);
   box-shadow: inset 0 0 0 2px #f2b544;
 }
@@ -402,8 +409,61 @@ button {
 }
 
 .viewport.is-drawing,
-.viewport.is-drawing .tile-button {
+.viewport.is-drawing .tile-button,
+.viewport.is-demolishing {
   cursor: crosshair;
+}
+
+.demolish-fab {
+  position: absolute;
+  z-index: 7;
+  right: 10px;
+  bottom: 10px;
+  min-width: 64px;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #2a2420;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(242, 181, 68, 0.45);
+}
+
+.demolish-fab.is-active {
+  background: #e15b4a;
+  color: #fff;
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.35),
+    0 0 0 1px #e15b4a;
+}
+
+.demolish-fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.demolish-hint {
+  position: absolute;
+  z-index: 7;
+  left: 10px;
+  right: 86px;
+  bottom: 16px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(16, 22, 18, 0.92);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: none;
 }
 
 .conveyor-hint {

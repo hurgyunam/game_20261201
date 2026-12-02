@@ -53,6 +53,8 @@ export interface Structure {
   port?: PortKind
   /** 장치가 바라보는 쪽. 그 칸의 건물과 물건을 주고받는다. */
   portDir?: Direction
+  /** 철거로 생긴 임시 보관함. 안이 비면 칸과 함께 사라진다. */
+  temporary?: boolean
 }
 
 export interface WorldTile {
