@@ -11,12 +11,12 @@ import {
   INPUT_PLAN,
   MINER_PLAN,
   OUTPUT_PLAN,
+  centerPlacement,
   clampPlacement,
   commitConveyorLine,
   commitPlacement,
   commitPort,
   isPortPlan,
-  suggestPlacement,
   type BuildTool,
   type BuildingPlan,
   type DirectedPlacement,
@@ -200,7 +200,7 @@ export default function App() {
       return
     }
     const nextPlan = STRUCTURE_PLANS[tool]
-    setPlacement(suggestPlacement(game.world, camera, nextPlan, game.storages))
+    setPlacement(centerPlacement(camera, nextPlan, game.world.size))
   }
 
   function movePlacement(x: number, y: number) {

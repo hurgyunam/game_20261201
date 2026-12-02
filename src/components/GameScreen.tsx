@@ -4,6 +4,7 @@ import {
   planConveyorLine,
   fundableStructures,
   placementBlock,
+  placementCenteredOn,
   type BuildingPlan,
   type ConveyorTilePlan,
   type DirectedPlacement,
@@ -59,6 +60,7 @@ interface Drag {
   storageId: string | null
   assemblerId: string | null
   startTile: Placement | null
+  ghost: boolean
 }
 
 const TAP_SLOP_PX = 8
@@ -119,19 +121,22 @@ export function GameScreen({
     } catch {
       // 포인터가 이미 끝났거나 캡처를 지원하지 않으면 요소 위 이동만 따라간다.
     }
-    const tile = conveyor ? tileAt(event, camera) : null
+    const point = pointAt(event, camera)
+    const tile = point ? tileFrom(point) : null
+    const ghost = Boolean(point && plan && placement && hitsFootprint(point, placement, plan.w, plan.h))
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       origin: camera,
       moved: false,
-      storageId: conveyor ? null : storageIdFrom(event.target),
-      assemblerId: conveyor ? null : assemblerIdFrom(event.target),
-      startTile: tile,
+      storageId: conveyor || placement ? null : storageIdFrom(event.target),
+      assemblerId: conveyor || placement ? null : assemblerIdFrom(event.target),
+      startTile: conveyor ? tile : null,
+      ghost,
     }
     panRef.current = { x: 0, y: 0 }
-    if (tile) setConveyorDraft({ start: tile, end: tile })
+    if (conveyor && tile) setConveyorDraft({ start: tile, end: tile })
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -149,7 +154,15 @@ export function GameScreen({
     if (!drag.moved) {
       if (dx * dx + dy * dy < TAP_SLOP_PX * TAP_SLOP_PX) return
       drag.moved = true
-      setPanning(true)
+      if (!drag.ghost) setPanning(true)
+    }
+
+    if (drag.ghost && plan) {
+      const point = pointAt(event, drag.origin)
+      if (!point) return
+      const next = placementCenteredOn(point.x, point.y, plan.w, plan.h, world.size)
+      onMovePlacement(next.x, next.y)
+      return
     }
 
     applyPan(drag, dx, dy)
@@ -190,6 +203,18 @@ export function GameScreen({
       return
     }
 
+    if (drag.ghost) {
+      setPan({ x: 0, y: 0 })
+      if (drag.moved && allowTap && plan) {
+        const point = pointAt(event, drag.origin)
+        if (point) {
+          const next = placementCenteredOn(point.x, point.y, plan.w, plan.h, world.size)
+          onMovePlacement(next.x, next.y)
+        }
+      }
+      return
+    }
+
     if (!drag.moved) {
       setPan({ x: 0, y: 0 })
       if (!allowTap) return
@@ -198,11 +223,7 @@ export function GameScreen({
         if (tile) onDemolish(tile.x, tile.y)
         return
       }
-      if (placement && plan) {
-        const tile = tileAt(event, drag.origin)
-        if (tile) onMovePlacement(tile.x, tile.y)
-        return
-      }
+      if (placement && plan) return
       if (drag.assemblerId) onOpenAssembler(drag.assemblerId)
       else if (drag.storageId) onOpenStorage(drag.storageId)
       return
@@ -225,7 +246,7 @@ export function GameScreen({
     if (next.x !== drag.origin.x || next.y !== drag.origin.y) onCameraChange(next)
   }
 
-  function tileAt(event: ReactPointerEvent<HTMLDivElement>, origin: Camera) {
+  function pointAt(event: ReactPointerEvent<HTMLDivElement>, origin: Camera) {
     const viewport = viewportRef.current
     const size = tilePxRef.current
     if (!viewport || size <= 0) return null
@@ -233,10 +254,19 @@ export function GameScreen({
     const x = origin.x + (event.clientX - rect.left) / size
     const y = origin.y + (event.clientY - rect.top) / size
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    return { x, y }
+  }
+
+  function tileFrom(point: { x: number; y: number }) {
     return {
-      x: clamp(Math.floor(x), 0, world.size - 1),
-      y: clamp(Math.floor(y), 0, world.size - 1),
+      x: clamp(Math.floor(point.x), 0, world.size - 1),
+      y: clamp(Math.floor(point.y), 0, world.size - 1),
     }
+  }
+
+  function tileAt(event: ReactPointerEvent<HTMLDivElement>, origin: Camera) {
+    const point = pointAt(event, origin)
+    return point ? tileFrom(point) : null
   }
 
   const shiftX = tilePx > 0 ? pan.x / tilePx : 0
@@ -288,11 +318,11 @@ export function GameScreen({
     : conveyor
     ? '컨베이어 건설. 긴 쪽을 먼저 놓고, 짧은 쪽으로 한 번 꺾습니다'
     : plan?.id === 'output'
-      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 회전으로 건물에서 나오는 방향을 맞춘 뒤 V로 확정합니다`
+      ? `${plan.name} 건설. 고스트를 끌어 컨베이어 칸에 맞추고, 회전으로 건물에서 나오는 방향을 맞춘 뒤 V로 확정합니다`
       : plan?.id === 'input'
-        ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 회전으로 넣을 건물을 바라보게 한 뒤 V로 확정합니다`
+        ? `${plan.name} 건설. 고스트를 끌어 컨베이어 칸에 맞추고, 회전으로 넣을 건물을 바라보게 한 뒤 V로 확정합니다`
         : plan
-          ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
+          ? `${plan.name} 건설. 고스트를 끌어 옮기고, 점선 원 안에서 V로 확정합니다`
           : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
 
   return (
@@ -550,6 +580,10 @@ function pointAlong(tiles: { x: number; y: number }[], t: number) {
     x: from.x + 0.5 + (to.x - from.x) * local,
     y: from.y + 0.5 + (to.y - from.y) * local,
   }
+}
+
+function hitsFootprint(point: { x: number; y: number }, origin: Placement, w: number, h: number) {
+  return point.x >= origin.x && point.x < origin.x + w && point.y >= origin.y && point.y < origin.y + h
 }
 
 function isPlacementControl(target: EventTarget | null) {

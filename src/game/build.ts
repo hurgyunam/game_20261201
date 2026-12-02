@@ -107,31 +107,20 @@ export function clampPlacement(x: number, y: number, worldSize: number, w: numbe
   }
 }
 
-/** 지금 화면 안에서 바로 지을 수 있는 자리. 없으면 화면 중앙. */
-export function suggestPlacement(
-  world: World,
-  camera: Camera,
-  plan: BuildingPlan,
-  storages: Record<string, Storage>,
-): Placement {
-  const idealX = camera.x + (VIEWPORT_TILES - plan.w) / 2
-  const idealY = camera.y + (VIEWPORT_TILES - plan.h) / 2
-  const minX = Math.max(0, camera.x)
-  const minY = Math.max(0, camera.y)
-  const maxX = Math.min(world.size - plan.w, camera.x + VIEWPORT_TILES - plan.w)
-  const maxY = Math.min(world.size - plan.h, camera.y + VIEWPORT_TILES - plan.h)
-  let best: { x: number; y: number; score: number } | null = null
+/** 지금 보는 7×7에서 건물 전체가 한가운데에 오도록 왼쪽 위를 둔다. 막을 수 없는 자리여도 그대로다. */
+export function centerPlacement(camera: Camera, plan: BuildingPlan, worldSize: number): Placement {
+  return clampPlacement(
+    camera.x + Math.floor((VIEWPORT_TILES - plan.w) / 2),
+    camera.y + Math.floor((VIEWPORT_TILES - plan.h) / 2),
+    worldSize,
+    plan.w,
+    plan.h,
+  )
+}
 
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      if (placementBlock(world, storages, plan, x, y) !== 'none') continue
-      const score = Math.abs(x - idealX) + Math.abs(y - idealY)
-      if (!best || score < best.score) best = { x, y, score }
-    }
-  }
-
-  if (best) return { x: best.x, y: best.y }
-  return clampPlacement(Math.round(idealX), Math.round(idealY), world.size, plan.w, plan.h)
+/** 손가락이 건물 한가운데에 오도록 왼쪽 위를 고른다. */
+export function placementCenteredOn(x: number, y: number, w: number, h: number, worldSize: number): Placement {
+  return clampPlacement(Math.round(x - w / 2), Math.round(y - h / 2), worldSize, w, h)
 }
 
 /**
