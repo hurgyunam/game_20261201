@@ -1,9 +1,11 @@
-import type { DepositKind, Direction, StructureKind, WorldTile } from '../game/world'
+import type { DepositKind, Direction, PortKind, StructureKind, WorldTile } from '../game/world'
 
 interface TileFaceProps {
   tile: WorldTile
   structureKind: StructureKind | null
   direction?: Direction
+  port?: PortKind
+  portDir?: Direction
   drawMark?: boolean
 }
 
@@ -15,7 +17,7 @@ const ORE: Record<DepositKind, { light: string; dark: string }> = {
   limestone: { light: '#f3e7a2', dark: '#b7a35a' },
 }
 
-export function TileFace({ tile, structureKind, direction, drawMark = true }: TileFaceProps) {
+export function TileFace({ tile, structureKind, direction, port, portDir, drawMark = true }: TileFaceProps) {
   const showTree = tile.tree && !structureKind
   if (!tile.deposit && !showTree && !(drawMark && structureKind)) return null
 
@@ -26,6 +28,7 @@ export function TileFace({ tile, structureKind, direction, drawMark = true }: Ti
       {drawMark && structureKind === 'command-center' && <CommandCenterMark />}
       {drawMark && structureKind === 'chest' && <ChestMark />}
       {drawMark && structureKind === 'conveyor' && direction && <ConveyorMark direction={direction} />}
+      {drawMark && port && portDir && <PortMark kind={port} direction={portDir} />}
     </>
   )
 }
@@ -70,6 +73,16 @@ export function ConveyorMark({ direction }: { direction: Direction }) {
       <rect x="3" y="12" width="26" height="2.2" fill="#6d5332" />
       <rect x="3" y="17.8" width="26" height="2.2" fill="#6d5332" />
       <path d="M16 6.5 24 16 16 25.5" fill="none" stroke="#f2b544" strokeWidth="2.4" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function PortMark({ kind, direction }: { kind: PortKind; direction: Direction }) {
+  const color = kind === 'input' ? '#7ec8e3' : '#f27a3a'
+  return (
+    <svg className="mark mark-port" data-direction={direction} data-port={kind} viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="8" fill="#10211e" />
+      <path d="M11 16h9M16 12l5 4-5 4" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

@@ -16,7 +16,7 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor'
+export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor' | 'assembler'
 
 /** 컨베이어가 물건을 보내는 쪽. */
 export type Direction = 'north' | 'east' | 'south' | 'west'
@@ -28,6 +28,17 @@ export const DIRECTION_STEP: Record<Direction, { x: number; y: number }> = {
   west: { x: -1, y: 0 },
 }
 
+const DIRECTION_ORDER: Direction[] = ['north', 'east', 'south', 'west']
+
+/** 북에서 시작해 시계 방향으로 한 칸 돌린다. */
+export function turnDirection(direction: Direction): Direction {
+  const index = DIRECTION_ORDER.indexOf(direction)
+  return DIRECTION_ORDER[(index + 1) % DIRECTION_ORDER.length]
+}
+
+/** 컨베이어 칸 위에 올린 장치. 입력기는 벨트 물건을 넣고, 출력기는 건물에서 꺼낸다. */
+export type PortKind = 'input' | 'output'
+
 export interface Structure {
   id: string
   kind: StructureKind
@@ -38,6 +49,10 @@ export interface Structure {
   h: number
   /** 컨베이어가 물건을 보내는 방향. */
   dir?: Direction
+  /** 이 컨베이어 칸에 올린 입력기 또는 출력기. */
+  port?: PortKind
+  /** 장치가 바라보는 쪽. 그 칸의 건물과 물건을 주고받는다. */
+  portDir?: Direction
 }
 
 export interface WorldTile {

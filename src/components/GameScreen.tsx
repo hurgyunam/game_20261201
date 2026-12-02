@@ -22,11 +22,14 @@ interface GameScreenProps {
   camera: Camera
   plan: BuildingPlan | null
   placement: Placement | null
+  facing: Direction | null
   conveyor: boolean
   onCameraChange: (camera: Camera) => void
   onOpenStorage: (storageId: string) => void
+  onOpenAssembler: (assemblerId: string) => void
   onMovePlacement: (x: number, y: number) => void
   onConfirmPlacement: () => void
+  onRotatePlacement: () => void
   onCancelPlacement: () => void
   onPlaceConveyors: (tiles: Placement[], dir: Direction) => void
 }
@@ -38,6 +41,7 @@ interface Drag {
   origin: Camera
   moved: boolean
   storageId: string | null
+  assemblerId: string | null
   startTile: Placement | null
 }
 
@@ -50,11 +54,14 @@ export function GameScreen({
   camera,
   plan,
   placement,
+  facing,
   conveyor,
   onCameraChange,
   onOpenStorage,
+  onOpenAssembler,
   onMovePlacement,
   onConfirmPlacement,
+  onRotatePlacement,
   onCancelPlacement,
   onPlaceConveyors,
 }: GameScreenProps) {
@@ -98,6 +105,7 @@ export function GameScreen({
       origin: camera,
       moved: false,
       storageId: conveyor ? null : storageIdFrom(event.target),
+      assemblerId: conveyor ? null : assemblerIdFrom(event.target),
       startTile: tile,
     }
     panRef.current = { x: 0, y: 0 }
@@ -168,7 +176,8 @@ export function GameScreen({
         if (tile) onMovePlacement(tile.x, tile.y)
         return
       }
-      if (drag.storageId) onOpenStorage(drag.storageId)
+      if (drag.assemblerId) onOpenAssembler(drag.assemblerId)
+      else if (drag.storageId) onOpenStorage(drag.storageId)
       return
     }
 
@@ -227,6 +236,7 @@ export function GameScreen({
           tile={tile}
           occupied={structureAt(world, x, y)}
           onOpenStorage={onOpenStorage}
+          onOpenAssembler={onOpenAssembler}
         />,
       )
       if (tile.deposit && tile.deposit.amount > 0) {
@@ -244,12 +254,15 @@ export function GameScreen({
   const ghostTop = placement && tilePx > 0 ? (placement.y - camera.y) * tilePx + pan.y : 0
   const ghostHeight = (plan?.h ?? 0) * tilePx
   const viewSize = VIEWPORT_TILES * tilePx
-  const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + ACTION_BAND_PX > viewSize && ghostTop >= ACTION_BAND_PX
+  const actionBand = plan?.id === 'input' || plan?.id === 'output' ? 118 : ACTION_BAND_PX
+  const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + actionBand > viewSize && ghostTop >= actionBand
   const placingLabel = conveyor
     ? '컨베이어 건설. 가로·세로로 끌면 그 방향으로 놓입니다'
-    : plan
-      ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
-      : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
+    : plan?.id === 'input' || plan?.id === 'output'
+      ? `${plan.name} 건설. 컨베이어 칸을 터치하고, 아래 회전으로 바라볼 건물을 정한 뒤 V로 확정합니다`
+      : plan
+        ? `${plan.name} 건설. 칸을 터치해 고스트의 왼쪽 위를 정하고, 점선 원 안에서 V로 확정합니다`
+        : `${VIEWPORT_TILES}×${VIEWPORT_TILES} 게임 화면. 끌어서 다른 지역을 봅니다`
 
   return (
     <main className="game-screen" aria-label={placingLabel}>
@@ -329,6 +342,8 @@ export function GameScreen({
                 height={plan.h * tilePx}
                 above={actionsAbove}
                 block={block}
+                facing={facing ?? undefined}
+                onRotate={plan.id === 'input' || plan.id === 'output' ? onRotatePlacement : undefined}
                 onConfirm={onConfirmPlacement}
                 onCancel={onCancelPlacement}
               />
@@ -380,6 +395,12 @@ function isPlacementControl(target: EventTarget | null) {
 function storageIdFrom(target: EventTarget | null) {
   if (!(target instanceof Element)) return null
   const id = target.closest('[data-storage-id]')?.getAttribute('data-storage-id')
+  return id || null
+}
+
+function assemblerIdFrom(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null
+  const id = target.closest('[data-assembler-id]')?.getAttribute('data-assembler-id')
   return id || null
 }
 

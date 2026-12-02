@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react'
+import { AssemblerPopup } from './components/AssemblerPopup'
 import { BottomNavigator } from './components/BottomNavigator'
 import { GameScreen } from './components/GameScreen'
 import { Hud } from './components/Hud'
 import { StoragePopup } from './components/StoragePopup'
+import { emptyAssembler, selectAssemblerRecipe } from './game/assembler'
 import {
+  ASSEMBLER_PLAN,
   CHEST_PLAN,
+  INPUT_PLAN,
   MINER_PLAN,
+  OUTPUT_PLAN,
   clampPlacement,
   commitConveyorLine,
   commitPlacement,
+  commitPort,
+  isPortPlan,
   suggestPlacement,
   type BuildTool,
   type BuildingPlan,
@@ -18,12 +25,17 @@ import { craft, type Recipe } from './game/craft'
 import { MINING_MS, stepLogistics } from './game/logistics'
 import type { MenuTab } from './game/menus'
 import { startGame } from './game/start'
-import { initialCamera, type Direction } from './game/world'
+import { initialCamera, turnDirection, type Direction } from './game/world'
 
 const STRUCTURE_PLANS = {
   miner: MINER_PLAN,
   chest: CHEST_PLAN,
+  assembler: ASSEMBLER_PLAN,
+  input: INPUT_PLAN,
+  output: OUTPUT_PLAN,
 } satisfies Record<Exclude<BuildTool, 'conveyor'>, BuildingPlan>
+
+const ASSEMBLER_BLOCKED = '들어온 재료를 둘 반경 5칸 안의 상자가 없습니다.'
 
 export default function App() {
   const [game, setGame] = useState(startGame)
@@ -33,7 +45,11 @@ export default function App() {
   const [selectedStorageId, setSelectedStorageId] = useState<string | null>(null)
   const [buildTool, setBuildTool] = useState<BuildTool | null>(null)
   const [placement, setPlacement] = useState<Placement | null>(null)
+  const [facing, setFacing] = useState<Direction>('north')
+  const [openAssemblerId, setOpenAssemblerId] = useState<string | null>(null)
+  const [assemblerAlert, setAssemblerAlert] = useState<string | null>(null)
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
+  const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
   const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
   const plan = buildTool && buildTool !== 'conveyor' ? STRUCTURE_PLANS[buildTool] : null
 
@@ -56,8 +72,35 @@ export default function App() {
   }, [buildTool])
 
   function openStorageBox(storageId: string) {
+    setOpenAssemblerId(null)
+    setAssemblerAlert(null)
     setSelectedStorageId(storageId)
     setOpenStorageId(storageId)
+  }
+
+  function openAssemblerBox(assemblerId: string) {
+    setOpenStorageId(null)
+    setAssemblerAlert(null)
+    setOpenAssemblerId(assemblerId)
+  }
+
+  function chooseAssemblerRecipe(recipe: Recipe) {
+    const assemblerId = openAssemblerId
+    if (!assemblerId) return
+    let blocked = false
+    setGame((current) => {
+      const next = selectAssemblerRecipe(
+        current.world,
+        current.storages,
+        current.assemblers,
+        assemblerId,
+        recipe.id,
+      )
+      blocked = next.blocked
+      if (next.storages === current.storages && next.assemblers === current.assemblers) return current
+      return { ...current, storages: next.storages, assemblers: next.assemblers }
+    })
+    setAssemblerAlert(blocked ? ASSEMBLER_BLOCKED : null)
   }
 
   function craftRecipe(recipe: Recipe) {
@@ -73,12 +116,15 @@ export default function App() {
 
   function selectBuild(tool: BuildTool) {
     setOpenStorageId(null)
+    setOpenAssemblerId(null)
+    setAssemblerAlert(null)
     if (buildTool === tool) {
       setBuildTool(null)
       setPlacement(null)
       return
     }
     setBuildTool(tool)
+    setFacing('north')
     if (tool === 'conveyor') {
       setPlacement(null)
       return
@@ -98,13 +144,32 @@ export default function App() {
     if (!plan || !placement) return
     const currentPlan = plan
     const currentPlacement = placement
-    setGame((current) => commitPlacement(current.world, current.storages, currentPlan, currentPlacement) ?? current)
+    const currentFacing = facing
+    setGame((current) => {
+      if (isPortPlan(currentPlan)) {
+        const next = commitPort(current.world, current.storages, currentPlan, currentPlacement, currentFacing)
+        if (!next) return current
+        return { ...next, assemblers: current.assemblers }
+      }
+      const next = commitPlacement(current.world, current.storages, currentPlan, currentPlacement)
+      if (!next) return current
+      const built = next.world.structures[next.world.structures.length - 1]
+      if (built?.kind !== 'assembler') return { ...next, assemblers: current.assemblers }
+      return {
+        ...next,
+        assemblers: { ...current.assemblers, [built.id]: emptyAssembler(built.id) },
+      }
+    })
     setBuildTool(null)
     setPlacement(null)
   }
 
   function placeConveyors(tiles: Placement[], dir: Direction) {
-    setGame((current) => commitConveyorLine(current.world, current.storages, tiles, dir) ?? current)
+    setGame((current) => {
+      const next = commitConveyorLine(current.world, current.storages, tiles, dir)
+      if (!next) return current
+      return { ...next, assemblers: current.assemblers }
+    })
   }
 
   return (
@@ -117,11 +182,14 @@ export default function App() {
           camera={camera}
           plan={plan}
           placement={placement}
+          facing={plan && isPortPlan(plan) ? facing : null}
           conveyor={buildTool === 'conveyor'}
           onCameraChange={setCamera}
           onOpenStorage={openStorageBox}
+          onOpenAssembler={openAssemblerBox}
           onMovePlacement={movePlacement}
           onConfirmPlacement={confirmPlacement}
+          onRotatePlacement={() => setFacing((current) => turnDirection(current))}
           onCancelPlacement={() => {
             setBuildTool(null)
             setPlacement(null)
@@ -139,6 +207,17 @@ export default function App() {
           onCraft={craftRecipe}
         />
         {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
+        {openAssembler && (
+          <AssemblerPopup
+            machine={openAssembler}
+            alert={assemblerAlert}
+            onSelect={chooseAssemblerRecipe}
+            onClose={() => {
+              setOpenAssemblerId(null)
+              setAssemblerAlert(null)
+            }}
+          />
+        )}
       </div>
     </div>
   )

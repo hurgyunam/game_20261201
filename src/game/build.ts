@@ -1,7 +1,7 @@
 import { VIEWPORT_TILES } from './layout'
 import type { ItemId } from './items'
 import { canAfford, canConstructNear, isItemStorage, spend, type Storage } from './storage'
-import type { Camera, Direction, Structure, StructureKind, World } from './world'
+import { structureAt, type Camera, type Direction, type PortKind, type Structure, type StructureKind, type World } from './world'
 
 export interface BuildCost {
   id: ItemId
@@ -9,7 +9,7 @@ export interface BuildCost {
 }
 
 export interface BuildingPlan {
-  id: 'miner' | 'chest' | 'conveyor'
+  id: 'miner' | 'chest' | 'conveyor' | 'assembler' | PortKind
   name: string
   kind: StructureKind
   w: number
@@ -47,19 +47,57 @@ export const CONVEYOR_PLAN: BuildingPlan = {
   cost: [{ id: 'conveyor', count: 1 }],
 }
 
-export type BuildTool = 'miner' | 'chest' | 'conveyor'
+/** 가로 2, 세로 3. 철판 8과 구리판 4를 쓴다. */
+export const ASSEMBLER_PLAN: BuildingPlan = {
+  id: 'assembler',
+  name: '조합기',
+  kind: 'assembler',
+  w: 2,
+  h: 3,
+  cost: [
+    { id: 'iron-plate', count: 8 },
+    { id: 'copper-plate', count: 4 },
+  ],
+}
+
+/** 컨베이어 한 칸 위에 올린다. 철판 하나를 쓴다. */
+export const INPUT_PLAN: BuildingPlan = {
+  id: 'input',
+  name: '입력기',
+  kind: 'conveyor',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'iron-plate', count: 1 }],
+}
+
+/** 컨베이어 한 칸 위에 올린다. 철판 하나를 쓴다. */
+export const OUTPUT_PLAN: BuildingPlan = {
+  id: 'output',
+  name: '출력기',
+  kind: 'conveyor',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'iron-plate', count: 1 }],
+}
+
+export type BuildTool = 'miner' | 'chest' | 'conveyor' | 'assembler' | PortKind
+
+export function isPortPlan(plan: BuildingPlan): plan is BuildingPlan & { id: PortKind } {
+  return plan.id === 'input' || plan.id === 'output'
+}
 
 export interface Placement {
   x: number
   y: number
 }
 
-export type PlacementBlock = 'none' | 'occupied' | 'short' | 'range'
+export type PlacementBlock = 'none' | 'occupied' | 'short' | 'range' | 'belt'
 
 export const BLOCK_LABEL: Record<Exclude<PlacementBlock, 'none'>, string> = {
   occupied: '여기에는 지을 수 없습니다',
   short: '자원이 부족합니다',
   range: '저장소 반경 밖입니다',
+  belt: '컨베이어 위에만 놓을 수 있습니다',
 }
 
 export function clampPlacement(x: number, y: number, worldSize: number, w: number, h: number): Placement {
@@ -107,7 +145,32 @@ export function placementBlock(
   x: number,
   y: number,
 ): PlacementBlock {
+  if (isPortPlan(plan)) return portBlock(world, storages, plan, x, y)
   if (!footprintFree(world, x, y, plan.w, plan.h)) return 'occupied'
+  return paymentBlock(world, storages, plan, x, y)
+}
+
+/** 빈 컨베이어 칸에만 올린다. 장치 방향은 자리와 상관없다. */
+function portBlock(
+  world: World,
+  storages: Record<string, Storage>,
+  plan: BuildingPlan,
+  x: number,
+  y: number,
+): PlacementBlock {
+  const belt = structureAt(world, x, y)
+  if (!belt || belt.kind !== 'conveyor') return belt ? 'occupied' : 'belt'
+  if (belt.port) return 'occupied'
+  return paymentBlock(world, storages, plan, x, y)
+}
+
+function paymentBlock(
+  world: World,
+  storages: Record<string, Storage>,
+  plan: BuildingPlan,
+  x: number,
+  y: number,
+): PlacementBlock {
   if (fundingStorage(world, storages, plan, x, y)) return 'none'
   if (fundableStructures(world, storages, plan).length > 0) return 'range'
   return 'short'
@@ -131,6 +194,7 @@ export function commitPlacement(
   plan: BuildingPlan,
   placement: Placement,
 ): { world: World; storages: Record<string, Storage> } | null {
+  if (isPortPlan(plan)) return null
   const payerId = fundingStorage(world, storages, plan, placement.x, placement.y)
   if (!payerId || !footprintFree(world, placement.x, placement.y, plan.w, plan.h)) return null
   const storage = storages[payerId]
@@ -153,6 +217,31 @@ export function commitPlacement(
   return {
     world: { ...world, tiles, structures: [...world.structures, structure] },
     storages: nextStorages,
+  }
+}
+
+/** 컨베이어는 그대로 두고, 그 칸에 입력기나 출력기와 바라보는 방향을 붙인다. */
+export function commitPort(
+  world: World,
+  storages: Record<string, Storage>,
+  plan: BuildingPlan & { id: PortKind },
+  placement: Placement,
+  portDir: Direction,
+): { world: World; storages: Record<string, Storage> } | null {
+  if (portBlock(world, storages, plan, placement.x, placement.y) !== 'none') return null
+  const belt = structureAt(world, placement.x, placement.y)
+  const payerId = fundingStorage(world, storages, plan, placement.x, placement.y)
+  const spent = payerId ? spend(storages[payerId], plan.cost) : null
+  if (!belt || !payerId || !spent) return null
+
+  return {
+    world: {
+      ...world,
+      structures: world.structures.map((structure) =>
+        structure.id === belt.id ? { ...structure, port: plan.id, portDir } : structure,
+      ),
+    },
+    storages: { ...storages, [payerId]: spent },
   }
 }
 

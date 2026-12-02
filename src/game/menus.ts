@@ -11,6 +11,9 @@ export type MenuIconName =
   | 'furnace'
   | 'conveyor'
   | 'chest'
+  | 'assembler'
+  | 'input'
+  | 'output'
   | 'iron-plate'
   | 'copper-plate'
 
@@ -25,6 +28,9 @@ export const BUILD_ENTRIES: MenuEntry[] = [
   { id: 'furnace', name: '화로', icon: 'furnace' },
   { id: 'conveyor', name: '컨베이어', icon: 'conveyor' },
   { id: 'chest', name: '나무상자', icon: 'chest' },
+  { id: 'assembler', name: '조합기', icon: 'assembler' },
+  { id: 'input', name: '입력기', icon: 'input' },
+  { id: 'output', name: '출력기', icon: 'output' },
 ]
 
 export const CRAFT_ENTRIES: MenuEntry[] = [

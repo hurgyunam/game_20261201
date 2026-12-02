@@ -1,3 +1,4 @@
+import type { AssemblerState } from './assembler'
 import { DEPOSIT_ITEM, STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
 import { isItemStorage, stacksFrom, type Storage } from './storage'
 import { createWorld, type DepositKind, type World, type WorldTile } from './world'
@@ -5,6 +6,7 @@ import { createWorld, type DepositKind, type World, type WorldTile } from './wor
 export interface StartedGame {
   world: World
   storages: Record<string, Storage>
+  assemblers: Record<string, AssemblerState>
 }
 
 /** 커맨드 센터를 두고, 주변에서 자원을 걷어 그 보관함에만 넣은 뒤 시작 물자를 더한다. */
@@ -28,7 +30,7 @@ export function startGame(): StartedGame {
     }
   }
 
-  return { world, storages }
+  return { world, storages, assemblers: {} }
 }
 
 interface Spot {

@@ -9,9 +9,10 @@ interface TileViewProps {
   tile: WorldTile
   occupied: Structure | null
   onOpenStorage?: (storageId: string) => void
+  onOpenAssembler?: (assemblerId: string) => void
 }
 
-export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps) {
+export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler }: TileViewProps) {
   const anchor = occupied && occupied.x === x && occupied.y === y ? occupied : null
   const shade = (x + y) % 2 === 0 ? 'a' : 'b'
   const className = [
@@ -21,7 +22,10 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
     occupied?.kind === 'command-center' ? 'has-command' : '',
     occupied?.kind === 'chest' ? 'has-chest' : '',
     occupied?.kind === 'miner' ? 'has-miner' : '',
+    occupied?.kind === 'assembler' ? 'has-assembler' : '',
     occupied?.kind === 'conveyor' ? 'has-conveyor' : '',
+    occupied?.port === 'input' ? 'has-input' : '',
+    occupied?.port === 'output' ? 'has-output' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -31,10 +35,34 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
       tile={tile}
       structureKind={occupied?.kind ?? null}
       direction={occupied?.dir}
-      drawMark={Boolean(anchor && anchor.kind !== 'miner')}
+      port={occupied?.port}
+      portDir={occupied?.portDir}
+      drawMark={Boolean(anchor && anchor.kind !== 'miner' && anchor.kind !== 'assembler')}
     />
   )
   const storageId = anchor && isItemStorage(anchor.kind) ? anchor.id : null
+  const assemblerId = occupied?.kind === 'assembler' ? occupied.id : null
+
+  if (assemblerId && onOpenAssembler) {
+    const open = () => onOpenAssembler(assemblerId)
+    return (
+      <button
+        type="button"
+        className={`${className} tile-button`}
+        data-assembler-id={assemblerId}
+        data-floor={tile.floor}
+        data-structure={occupied?.kind ?? ''}
+        data-direction={occupied?.dir ?? ''}
+        data-port={occupied?.port ?? ''}
+        data-port-direction={occupied?.portDir ?? ''}
+        data-deposit-amount={tile.deposit?.amount ?? ''}
+        aria-label="조합기, 만들 수 있는 아이템 열기"
+        onClick={(event) => openFromKeyboard(event, open)}
+      >
+        {face}
+      </button>
+    )
+  }
 
   if (storageId && onOpenStorage) {
     const open = () => onOpenStorage(storageId)
@@ -46,6 +74,8 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
         data-floor={tile.floor}
         data-structure={occupied?.kind ?? ''}
         data-direction={occupied?.dir ?? ''}
+        data-port={occupied?.port ?? ''}
+        data-port-direction={occupied?.portDir ?? ''}
         data-deposit-amount={tile.deposit?.amount ?? ''}
         aria-label={`${anchor?.name ?? '보관함'}, 보관함 열기`}
         onClick={(event) => openFromKeyboard(event, open)}
@@ -63,6 +93,8 @@ export function TileView({ x, y, tile, occupied, onOpenStorage }: TileViewProps)
       data-tree={tile.tree ? 'true' : 'false'}
       data-structure={occupied?.kind ?? ''}
       data-direction={occupied?.dir ?? ''}
+      data-port={occupied?.port ?? ''}
+      data-port-direction={occupied?.portDir ?? ''}
       data-deposit-amount={tile.deposit?.amount ?? ''}
     >
       {face}

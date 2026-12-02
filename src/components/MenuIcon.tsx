@@ -42,6 +42,32 @@ function paths(name: MenuIconName) {
           <path d="M7 11h14l-2-3h-8l-4 3z" fill="#c4a574" />
         </>
       )
+    case 'assembler':
+      return (
+        <>
+          <rect x="6" y="8" width="20" height="18" rx="2" fill="#1c4f48" />
+          <rect x="8" y="11" width="6" height="5" rx="1" fill="#7fd0c2" />
+          <rect x="18" y="11" width="6" height="5" rx="1" fill="#7fd0c2" />
+          <rect x="12" y="17" width="8" height="6" rx="1" fill="#f2b544" />
+          <path d="M14 24h4l-2 3-2-3z" fill="#d7dee6" />
+        </>
+      )
+    case 'input':
+      return (
+        <>
+          <rect x="4" y="13" width="24" height="6" rx="2" fill="#8a6238" />
+          <circle cx="16" cy="16" r="6" fill="#10211e" />
+          <path d="M13 16h6M16 13l3 3-3 3" fill="none" stroke="#7ec8e3" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )
+    case 'output':
+      return (
+        <>
+          <rect x="4" y="13" width="24" height="6" rx="2" fill="#8a6238" />
+          <circle cx="16" cy="16" r="6" fill="#10211e" />
+          <path d="M13 16h6M16 13l3 3-3 3" fill="none" stroke="#f27a3a" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )
     case 'chest':
       return (
         <>
