@@ -17,29 +17,12 @@ interface PlacementGhostProps {
   top: number
   width: number
   height: number
-  above: boolean
   block: PlacementBlock
   facing?: Direction
-  onRotate?: () => void
-  onConfirm: () => void
-  onCancel: () => void
 }
 
-export function PlacementGhost({
-  plan,
-  left,
-  top,
-  width,
-  height,
-  above,
-  block,
-  facing,
-  onRotate,
-  onConfirm,
-  onCancel,
-}: PlacementGhostProps) {
+export function PlacementGhost({ plan, left, top, width, height, block, facing }: PlacementGhostProps) {
   const blocked = block !== 'none'
-  const reason = block === 'none' ? '' : BLOCK_LABEL[block]
 
   return (
     <div
@@ -59,39 +42,57 @@ export function PlacementGhost({
       ) : (
         <MinerMark />
       )}
-      <div
-        className={above ? 'placement-actions is-above' : 'placement-actions'}
-        data-placement-control=""
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <div className="placement-buttons">
-          <button type="button" className="placement-action cancel" aria-label="건설 취소" onClick={onCancel}>
-            X
-          </button>
-          <button
-            type="button"
-            className="placement-action confirm"
-            aria-label={blocked ? `건설 확정, ${reason}` : '건설 확정'}
-            aria-describedby={blocked ? 'placement-block-reason' : undefined}
-            aria-disabled={blocked}
-            onClick={() => {
-              if (!blocked) onConfirm()
-            }}
-          >
-            V
-          </button>
-        </div>
-        {onRotate && facing && (
-          <button type="button" className="placement-rotate" aria-label={`방향 돌리기, 지금 ${FACING_LABEL[facing]}`} onClick={onRotate}>
-            회전
-          </button>
-        )}
-        {blocked && (
-          <p id="placement-block-reason" className="placement-hint">
-            {reason}
-          </p>
-        )}
+    </div>
+  )
+}
+
+interface PlacementActionsProps {
+  above: boolean
+  block: PlacementBlock
+  facing?: Direction
+  onRotate?: () => void
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+/** 고스트와 같은 칸에 두되, 맵 변환 밖에 그려 철거 버튼보다 위에 둔다. */
+export function PlacementActions({ above, block, facing, onRotate, onConfirm, onCancel }: PlacementActionsProps) {
+  const blocked = block !== 'none'
+  const reason = block === 'none' ? '' : BLOCK_LABEL[block]
+
+  return (
+    <div
+      className={above ? 'placement-actions is-above' : 'placement-actions'}
+      data-placement-control=""
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div className="placement-buttons">
+        <button type="button" className="placement-action cancel" aria-label="건설 취소" onClick={onCancel}>
+          X
+        </button>
+        <button
+          type="button"
+          className="placement-action confirm"
+          aria-label={blocked ? `건설 확정, ${reason}` : '건설 확정'}
+          aria-describedby={blocked ? 'placement-block-reason' : undefined}
+          aria-disabled={blocked}
+          onClick={() => {
+            if (!blocked) onConfirm()
+          }}
+        >
+          V
+        </button>
       </div>
+      {onRotate && facing && (
+        <button type="button" className="placement-rotate" aria-label={`방향 돌리기, 지금 ${FACING_LABEL[facing]}`} onClick={onRotate}>
+          회전
+        </button>
+      )}
+      {blocked && (
+        <p id="placement-block-reason" className="placement-hint">
+          {reason}
+        </p>
+      )}
     </div>
   )
 }

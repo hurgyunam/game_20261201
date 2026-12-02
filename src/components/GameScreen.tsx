@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
+  BLOCK_LABEL,
   conveyorDragLine,
   planConveyorLine,
   fundableStructures,
@@ -15,7 +16,7 @@ import { VIEWPORT_TILES } from '../game/layout'
 import { CONSTRUCTION_RADIUS, type Storage } from '../game/storage'
 import { clampCamera, structureAt, type Camera, type Direction, type World } from '../game/world'
 import { ConveyorMark } from './TileFace'
-import { PlacementGhost } from './PlacementGhost'
+import { PlacementActions, PlacementGhost } from './PlacementGhost'
 import { StructureLayer } from './StructureLayer'
 import { TileView } from './TileView'
 
@@ -94,6 +95,7 @@ export function GameScreen({
   const panRef = useRef({ x: 0, y: 0 })
   const tilePxRef = useRef(0)
   const [tilePx, setTilePx] = useState(0)
+  const [viewportBox, setViewportBox] = useState({ left: 0, top: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [panning, setPanning] = useState(false)
   const [conveyorDraft, setConveyorDraft] = useState<{ start: Placement; end: Placement } | null>(null)
@@ -106,6 +108,11 @@ export function GameScreen({
       const next = element.clientWidth / VIEWPORT_TILES
       tilePxRef.current = next
       setTilePx((prev) => (Math.abs(prev - next) < 0.2 ? prev : next))
+      setViewportBox((prev) =>
+        prev.left === element.offsetLeft && prev.top === element.offsetTop
+          ? prev
+          : { left: element.offsetLeft, top: element.offsetTop },
+      )
     }
 
     measure()
@@ -313,6 +320,7 @@ export function GameScreen({
   const viewSize = VIEWPORT_TILES * tilePx
   const actionBand = plan?.id === 'input' || plan?.id === 'output' ? 118 : ACTION_BAND_PX
   const actionsAbove = Boolean(placement) && ghostTop + ghostHeight + actionBand > viewSize && ghostTop >= actionBand
+  const buildToast = block === 'short' || block === 'range' ? BLOCK_LABEL[block] : null
   const placingLabel = demolishing
     ? '철거. 건물을 터치하면 없애고, 쓴 자원과 안에 있던 것은 반경 안의 가장 가까운 보관함으로 돌려줍니다'
     : conveyor
@@ -424,12 +432,8 @@ export function GameScreen({
                 top={(placement.y - y0) * tilePx}
                 width={plan.w * tilePx}
                 height={plan.h * tilePx}
-                above={actionsAbove}
                 block={block}
                 facing={facing ?? undefined}
-                onRotate={plan.id === 'input' || plan.id === 'output' ? onRotatePlacement : undefined}
-                onConfirm={onConfirmPlacement}
-                onCancel={onCancelPlacement}
               />
             )}
           </div>
@@ -454,6 +458,31 @@ export function GameScreen({
       >
         철거
       </button>
+      {plan && placement && block && tilePx > 0 && (
+        <div
+          className="placement-overlay"
+          style={{
+            left: viewportBox.left + (placement.x - camera.x) * tilePx + pan.x,
+            top: viewportBox.top + ghostTop,
+            width: plan.w * tilePx,
+            height: ghostHeight,
+          }}
+        >
+          <PlacementActions
+            above={actionsAbove}
+            block={block}
+            facing={facing ?? undefined}
+            onRotate={plan.id === 'input' || plan.id === 'output' ? onRotatePlacement : undefined}
+            onConfirm={onConfirmPlacement}
+            onCancel={onCancelPlacement}
+          />
+        </div>
+      )}
+      {buildToast && (
+        <p className="build-toast" role="status">
+          {buildToast}
+        </p>
+      )}
     </main>
   )
 }

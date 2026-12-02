@@ -199,6 +199,31 @@ button {
   opacity: 0.8;
 }
 
+.placement-overlay {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.build-toast {
+  position: absolute;
+  z-index: 9;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(16, 22, 18, 0.94);
+  box-shadow: 0 0 0 1px #e15b4a;
+  color: #ffd7cf;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .placement-actions {
   position: absolute;
   left: 50%;
