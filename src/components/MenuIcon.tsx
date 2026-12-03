@@ -73,6 +73,15 @@ function paths(name: MenuIconName) {
           <circle cx="23" cy="16" r="2.4" fill="#f2b544" />
         </>
       )
+    case 'battery':
+      return (
+        <>
+          <rect x="12" y="5" width="8" height="4" rx="1" fill="#9bb0c2" />
+          <rect x="7" y="8" width="18" height="20" rx="2" fill="#243044" />
+          <rect x="10" y="16" width="12" height="9" fill="#7ec8e3" />
+          <path d="M17 11h3l-4 6h3l-6 8 2-6h-3l5-8z" fill="#f2b544" />
+        </>
+      )
     case 'furnace':
       return (
         <>

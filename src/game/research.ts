@@ -9,6 +9,19 @@ export interface ResearchDef {
   requires: string[]
 }
 
+/** 배터리를 건설 메뉴에 연다. 선행은 없고, 비용은 연구 포인트 20이다. */
+export const BATTERY_RESEARCH: ResearchDef = {
+  id: 'battery',
+  name: '배터리',
+  cost: 20,
+  requires: [],
+}
+
+/** 관리자 목록 앞에 코드에 고정된 배터리 연구를 둔다. 같은 id는 코드 값을 쓴다. */
+export function withBuiltInResearch(items: ResearchDef[]): ResearchDef[] {
+  return [BATTERY_RESEARCH, ...items.filter((item) => item.id !== BATTERY_RESEARCH.id)]
+}
+
 export function isLocalHost() {
   const host = window.location.hostname
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'

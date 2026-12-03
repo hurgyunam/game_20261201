@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react'
 import type { BuildTool } from '../game/build'
 import { MENU_TABS, type MenuTab } from '../game/menus'
+import type { BatteryState } from '../game/power'
 import type { Camera, World } from '../game/world'
 import type { Recipe } from '../game/craft'
 import type { ResearchDef } from '../game/research'
@@ -24,6 +25,7 @@ interface BottomNavigatorProps {
   completedResearch: string[]
   onCompleteResearch: (id: string) => void
   onOpenAdmin: () => void
+  batteries: Record<string, BatteryState>
 }
 
 export function BottomNavigator({
@@ -40,6 +42,7 @@ export function BottomNavigator({
   completedResearch,
   onCompleteResearch,
   onOpenAdmin,
+  batteries,
 }: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
@@ -62,9 +65,11 @@ export function BottomNavigator({
         role="tabpanel"
         aria-labelledby={`menu-tab-${tab}`}
       >
-        {tab === 'build' && <BuildMenu selected={buildTool} onSelect={onSelectBuild} />}
+        {tab === 'build' && (
+          <BuildMenu selected={buildTool} completedResearch={completedResearch} onSelect={onSelectBuild} />
+        )}
         {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
-        {tab === 'map' && <MapMenu world={world} camera={camera} />}
+        {tab === 'map' && <MapMenu world={world} camera={camera} batteries={batteries} />}
         {tab === 'research' && (
           <ResearchMenu
             points={researchPoints}

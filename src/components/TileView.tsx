@@ -31,6 +31,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler 
     occupied?.kind === 'water-wheel' ? 'has-water-wheel' : '',
     occupied?.kind === 'pump' ? 'has-pump' : '',
     occupied?.kind === 'steam-generator' ? 'has-steam' : '',
+    occupied?.kind === 'battery' ? 'has-battery' : '',
     tile.powerLineId ? 'has-power-line' : '',
     occupied?.port === 'input' ? 'has-input' : '',
     occupied?.port === 'output' ? 'has-output' : '',
@@ -51,7 +52,8 @@ export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler 
           anchor.kind !== 'powered-miner' &&
           anchor.kind !== 'assembler' &&
           anchor.kind !== 'lab' &&
-          anchor.kind !== 'steam-generator',
+          anchor.kind !== 'steam-generator' &&
+          anchor.kind !== 'battery',
       )}
     />
   )

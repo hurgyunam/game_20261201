@@ -43,7 +43,8 @@ export function stepLogistics(state: StartedGame): LogisticsStep {
   const clockMs = (state.clockMs ?? 0) + TICK_MS
   const allowTraditional = clockMs % MINING_MS === 0
   const sourceSteams = state.steams ?? {}
-  const power = stepPower(state.world, sourceSteams, TICK_MS)
+  const sourceBatteries = state.batteries ?? {}
+  const power = stepPower(state.world, sourceSteams, sourceBatteries, TICK_MS)
   const powered = power.powered
   const sourceLabs = state.labs ?? {}
   const steppedLabs = advancePoweredLabs(sourceLabs, TICK_MS, powered)
@@ -84,6 +85,7 @@ export function stepLogistics(state: StartedGame): LogisticsStep {
       labs,
       belt,
       steams,
+      batteries: power.batteries,
       clockMs,
       researchPoints,
       completedResearch: state.completedResearch ?? [],
@@ -331,6 +333,7 @@ function spawnOutputs(
       labs,
       belt: nextBelt,
       steams,
+      batteries: {},
       clockMs: 0,
       researchPoints,
       completedResearch,

@@ -1,5 +1,7 @@
+import type { BatteryState } from '../game/power'
 import type { StructureKind, World } from '../game/world'
 import { AssemblerMark } from './AssemblerMark'
+import { BatteryMark } from './BatteryMark'
 import { LabMark } from './LabMark'
 import { MinerMark } from './MinerMark'
 import { SteamMark } from './TileFace'
@@ -10,7 +12,8 @@ function isLayerKind(kind: StructureKind) {
     kind === 'powered-miner' ||
     kind === 'assembler' ||
     kind === 'lab' ||
-    kind === 'steam-generator'
+    kind === 'steam-generator' ||
+    kind === 'battery'
   )
 }
 
@@ -20,9 +23,10 @@ interface StructureLayerProps {
   originY: number
   columns: number
   rows: number
+  batteries?: Record<string, BatteryState>
 }
 
-export function StructureLayer({ world, originX, originY, columns, rows }: StructureLayerProps) {
+export function StructureLayer({ world, originX, originY, columns, rows, batteries = {} }: StructureLayerProps) {
   if (columns <= 0 || rows <= 0) return null
 
   const visible = world.structures.filter((structure) => {
@@ -50,6 +54,8 @@ export function StructureLayer({ world, originX, originY, columns, rows }: Struc
         <LabMark />
       ) : structure.kind === 'steam-generator' ? (
         <SteamMark />
+      ) : structure.kind === 'battery' ? (
+        <BatteryMark stored={batteries[structure.id]?.stored ?? 0} />
       ) : (
         <MinerMark powered={structure.kind === 'powered-miner'} />
       )}

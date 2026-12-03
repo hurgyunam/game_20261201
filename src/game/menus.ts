@@ -20,6 +20,7 @@ export type MenuIconName =
   | 'water-wheel'
   | 'pump'
   | 'steam-generator'
+  | 'battery'
   | 'input'
   | 'output'
   | 'iron-plate'
@@ -48,6 +49,7 @@ export const BUILD_ENTRIES: MenuEntry[] = [
   { id: 'water-wheel', name: '물레방아', icon: 'water-wheel' },
   { id: 'pump', name: '물 펌프', icon: 'pump' },
   { id: 'steam-generator', name: '증기 발전기', icon: 'steam-generator' },
+  { id: 'battery', name: '배터리', icon: 'battery' },
   { id: 'input', name: '입력기', icon: 'input' },
   { id: 'output', name: '출력기', icon: 'output' },
 ]

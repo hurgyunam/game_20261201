@@ -1,16 +1,21 @@
 import { isBuildTool, type BuildTool } from '../game/build'
 import { BUILD_ENTRIES } from '../game/menus'
+import { BATTERY_RESEARCH } from '../game/research'
 import { MenuIcon } from './MenuIcon'
 
 interface BuildMenuProps {
   selected: BuildTool | null
+  completedResearch: string[]
   onSelect: (tool: BuildTool) => void
 }
 
-export function BuildMenu({ selected, onSelect }: BuildMenuProps) {
+export function BuildMenu({ selected, completedResearch, onSelect }: BuildMenuProps) {
+  const batteryUnlocked = completedResearch.includes(BATTERY_RESEARCH.id)
+  const entries = BUILD_ENTRIES.filter((entry) => entry.id !== 'battery' || batteryUnlocked)
+
   return (
     <ul className="menu-grid" aria-label="건설 목록">
-      {BUILD_ENTRIES.map((entry) => {
+      {entries.map((entry) => {
         const tool = isBuildTool(entry.id) ? entry.id : null
         const active = tool !== null && selected === tool
         return (

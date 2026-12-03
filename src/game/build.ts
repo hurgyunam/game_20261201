@@ -21,6 +21,7 @@ export interface BuildingPlan {
     | 'water-wheel'
     | 'pump'
     | 'steam-generator'
+    | 'battery'
     | PortKind
   name: string
   kind: StructureKind
@@ -142,6 +143,20 @@ export const STEAM_PLAN: BuildingPlan = {
   ],
 }
 
+/** 가로 2, 세로 2. 강철 8, 구리판 8, 톱니바퀴 4를 쓴다. 연구 「배터리」를 마친 뒤에 건설한다. */
+export const BATTERY_PLAN: BuildingPlan = {
+  id: 'battery',
+  name: '배터리',
+  kind: 'battery',
+  w: 2,
+  h: 2,
+  cost: [
+    { id: 'steel', count: 8 },
+    { id: 'copper-plate', count: 8 },
+    { id: 'gear', count: 4 },
+  ],
+}
+
 /** 가로 2, 세로 2. 철판 10과 구리판 10을 쓴다. */
 export const LAB_PLAN: BuildingPlan = {
   id: 'lab',
@@ -187,6 +202,7 @@ export type BuildTool =
   | 'water-wheel'
   | 'pump'
   | 'steam-generator'
+  | 'battery'
   | PortKind
 
 export type LineTool = 'conveyor' | 'pipe' | 'power-line'
@@ -208,6 +224,7 @@ export function isBuildTool(id: string): id is BuildTool {
     id === 'water-wheel' ||
     id === 'pump' ||
     id === 'steam-generator' ||
+    id === 'battery' ||
     id === 'input' ||
     id === 'output'
   )

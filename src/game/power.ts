@@ -26,6 +26,22 @@ export function emptySteam(id: string): SteamState {
   return { id, coal: 0, burnMs: null }
 }
 
+/** 배터리 하나가 담는 동력. 기계 8대를 30초 돌리는 양이다. */
+export const BATTERY_CAPACITY = 480
+
+/** 배터리 하나가 한 틱에 충전하거나 방전하는 동력. 물레방아 하나와 같다. */
+export const BATTERY_RATE = 8
+
+export interface BatteryState {
+  id: string
+  /** 저장된 동력. 0 이상이고 용량을 넘지 않는다. */
+  stored: number
+}
+
+export function emptyBattery(id: string): BatteryState {
+  return { id, stored: 0 }
+}
+
 export function acceptCoal(state: SteamState): SteamState {
   return { ...state, coal: state.coal + 1 }
 }
@@ -57,22 +73,29 @@ export function steamProduces(state: SteamState, watered: boolean) {
   return watered && state.burnMs !== null && state.burnMs > 0
 }
 
-const POWERED_KIND = new Set<Structure['kind']>([
+const LINKED_KIND = new Set<Structure['kind']>([
   'water-wheel',
   'steam-generator',
   'powered-miner',
   'assembler',
   'lab',
+  'battery',
 ])
 
 /**
  * 동력선으로 이어진 망마다 공급을 합친다.
  * 건물이 서로 다른 동력선을 맞닿으면 그 선도 한 망으로 잇는다.
- * 소비는 더 위, 더 왼쪽 기계부터 1씩 채우고, 남은 생산은 버린다.
+ * 소비는 더 위, 더 왼쪽 기계부터 1씩 채운다.
+ * 같은 망의 배터리는 더 위, 더 왼쪽부터 틱당 8까지 충전하거나 방전한다.
+ * 생산이 기계를 채우고 남으면 그 나머지를 담고, 모자라면 저장된 동력으로 채운다.
  */
-export function allocatePower(world: World, liveSteam: Set<string>): Set<string> {
+export function allocatePower(
+  world: World,
+  liveSteam: Set<string>,
+  batteries: Record<string, BatteryState>,
+): { powered: Set<string>; batteries: Record<string, BatteryState> } {
   const lines = world.structures.filter((structure) => structure.kind === 'power-line')
-  if (lines.length === 0) return new Set()
+  if (lines.length === 0) return { powered: new Set(), batteries }
 
   const parent = new Map<string, string>()
   for (const line of lines) parent.set(line.id, line.id)
@@ -103,7 +126,7 @@ export function allocatePower(world: World, liveSteam: Set<string>): Set<string>
     }
   }
 
-  const linked = world.structures.filter((structure) => POWERED_KIND.has(structure.kind))
+  const linked = world.structures.filter((structure) => LINKED_KIND.has(structure.kind))
   const touches = new Map<string, string[]>()
   for (const structure of linked) {
     const ids = adjacentLineIds(world, structure)
@@ -114,6 +137,7 @@ export function allocatePower(world: World, liveSteam: Set<string>): Set<string>
 
   const supply = new Map<string, number>()
   const consumers = new Map<string, Structure[]>()
+  const cells = new Map<string, Structure[]>()
   for (const structure of linked) {
     const ids = touches.get(structure.id)
     if (!ids || ids.length === 0) continue
@@ -130,24 +154,67 @@ export function allocatePower(world: World, liveSteam: Set<string>): Set<string>
       const list = consumers.get(root) ?? []
       list.push(structure)
       consumers.set(root, list)
+    } else if (structure.kind === 'battery') {
+      const list = cells.get(root) ?? []
+      list.push(structure)
+      cells.set(root, list)
     }
   }
 
   const powered = new Set<string>()
-  for (const [root, machines] of consumers) {
+  const updates = new Map<string, number>()
+  const roots = new Set<string>([...consumers.keys(), ...cells.keys(), ...supply.keys()])
+  for (const root of roots) {
+    const machines = (consumers.get(root) ?? []).sort(byPosition)
+    const storedCells = (cells.get(root) ?? []).sort(byPosition).map((structure) => ({
+      id: structure.id,
+      stored: clampStored(batteries[structure.id]?.stored),
+      moved: 0,
+    }))
     let left = supply.get(root) ?? 0
-    machines.sort(byPosition)
+    const waiting: Structure[] = []
     for (const machine of machines) {
-      if (left < MACHINE_DRAW) break
+      if (left < MACHINE_DRAW) {
+        waiting.push(machine)
+        continue
+      }
       left -= MACHINE_DRAW
       powered.add(machine.id)
     }
+    for (const machine of waiting) {
+      const cell = storedCells.find(
+        (item) => item.stored >= MACHINE_DRAW && item.moved + MACHINE_DRAW <= BATTERY_RATE,
+      )
+      if (!cell) break
+      cell.stored -= MACHINE_DRAW
+      cell.moved += MACHINE_DRAW
+      powered.add(machine.id)
+    }
+    for (const cell of storedCells) {
+      if (left <= 0) break
+      const room = BATTERY_CAPACITY - cell.stored
+      const budget = BATTERY_RATE - cell.moved
+      const amount = Math.min(room, budget, left)
+      if (amount <= 0) continue
+      cell.stored += amount
+      cell.moved += amount
+      left -= amount
+    }
+    for (const cell of storedCells) {
+      if (cell.stored !== clampStored(batteries[cell.id]?.stored)) updates.set(cell.id, cell.stored)
+    }
   }
-  return powered
+
+  return { powered, batteries: applyBatteryUpdates(batteries, updates) }
 }
 
-/** 증기 발전기를 태우고, 이번 틱에 동력을 받은 기계 id를 돌려준다. */
-export function stepPower(world: World, steams: Record<string, SteamState>, elapsedMs: number) {
+/** 증기 발전기를 태우고, 배터리를 충전·방전한 뒤 이번 틱에 동력을 받은 기계 id를 돌려준다. */
+export function stepPower(
+  world: World,
+  steams: Record<string, SteamState>,
+  batteries: Record<string, BatteryState>,
+  elapsedMs: number,
+) {
   let next = steams
   let changed = false
   const live = new Set<string>()
@@ -167,7 +234,20 @@ export function stepPower(world: World, steams: Record<string, SteamState>, elap
     if (steamProduces(burned, watered)) live.add(structure.id)
   }
 
-  return { steams: changed ? next : steams, powered: allocatePower(world, live) }
+  const allocated = allocatePower(world, live, batteries)
+  return { steams: changed ? next : steams, batteries: allocated.batteries, powered: allocated.powered }
+}
+
+function clampStored(stored: number | undefined) {
+  if (stored === undefined || !Number.isFinite(stored) || stored <= 0) return 0
+  return Math.min(BATTERY_CAPACITY, stored)
+}
+
+function applyBatteryUpdates(batteries: Record<string, BatteryState>, updates: Map<string, number>) {
+  if (updates.size === 0) return batteries
+  const next = { ...batteries }
+  for (const [id, stored] of updates) next[id] = { id, stored }
+  return next
 }
 
 /** 물 위의 펌프와 수도관으로 이어져 있으면 참. */

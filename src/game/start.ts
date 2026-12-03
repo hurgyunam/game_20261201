@@ -1,7 +1,7 @@
 import type { AssemblerState } from './assembler'
 import { DEPOSIT_ITEM, STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
 import type { LabState } from './lab'
-import type { SteamState } from './power'
+import type { BatteryState, SteamState } from './power'
 import { isItemStorage, stacksFrom, type Storage } from './storage'
 import { createWorld, type DepositKind, type World, type WorldTile } from './world'
 
@@ -18,6 +18,8 @@ export interface StartedGame {
   belt: Record<string, ItemId>
   /** 증기 발전기에 쌓인 석탄과 타고 있는 시간. */
   steams: Record<string, SteamState>
+  /** 배터리에 저장된 동력. */
+  batteries: Record<string, BatteryState>
   /** 물류가 흐른 시간. 재래식 채굴기는 1초마다, 동력 채굴기는 0.5초마다 캔다. */
   clockMs: number
 }
@@ -31,6 +33,7 @@ export function keepSession(current: StartedGame, next: Pick<StartedGame, 'world
     labs: current.labs ?? {},
     belt: current.belt ?? {},
     steams: current.steams ?? {},
+    batteries: current.batteries ?? {},
     clockMs: current.clockMs ?? 0,
     researchPoints: current.researchPoints ?? 0,
     completedResearch: current.completedResearch ?? [],
@@ -65,6 +68,7 @@ export function startGame(): StartedGame {
     labs: {},
     belt: {},
     steams: {},
+    batteries: {},
     clockMs: 0,
     researchPoints: 0,
     completedResearch: [],

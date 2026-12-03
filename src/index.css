@@ -187,7 +187,9 @@ button {
 }
 
 .structure-lab .mark-lab,
-.placement-ghost .mark-lab {
+.placement-ghost .mark-lab,
+.structure-battery .mark-battery,
+.placement-ghost .mark-battery {
   inset: 8%;
 }
 
@@ -197,6 +199,10 @@ button {
 
 .tile.has-lab {
   background-image: linear-gradient(rgba(176, 140, 214, 0.24), rgba(176, 140, 214, 0.24));
+}
+
+.tile.has-battery {
+  background-image: linear-gradient(rgba(126, 200, 227, 0.22), rgba(126, 200, 227, 0.22));
 }
 
 .placement-ghost {

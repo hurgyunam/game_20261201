@@ -8,6 +8,7 @@ import { StoragePopup } from './components/StoragePopup'
 import { emptyAssembler, selectAssemblerRecipe } from './game/assembler'
 import {
   ASSEMBLER_PLAN,
+  BATTERY_PLAN,
   CHEST_PLAN,
   INPUT_PLAN,
   LAB_PLAN,
@@ -35,9 +36,17 @@ import { craft, type Recipe } from './game/craft'
 import { demolishAt } from './game/demolish'
 import { emptyLab } from './game/lab'
 import { TICK_MS, stepLogistics, type Shipment } from './game/logistics'
-import { emptySteam } from './game/power'
+import { emptyBattery, emptySteam } from './game/power'
 import type { MenuTab } from './game/menus'
-import { finishResearch, isAdminRequest, isLocalHost, loadResearch, type ResearchDef } from './game/research'
+import {
+  BATTERY_RESEARCH,
+  finishResearch,
+  isAdminRequest,
+  isLocalHost,
+  loadResearch,
+  withBuiltInResearch,
+  type ResearchDef,
+} from './game/research'
 import { keepSession, startGame } from './game/start'
 import { releaseEmptyStashes } from './game/storage'
 import { initialCamera, turnDirection, type Direction } from './game/world'
@@ -51,6 +60,7 @@ const STRUCTURE_PLANS = {
   'water-wheel': WATER_WHEEL_PLAN,
   pump: PUMP_PLAN,
   'steam-generator': STEAM_PLAN,
+  battery: BATTERY_PLAN,
   input: INPUT_PLAN,
   output: OUTPUT_PLAN,
 } satisfies Record<Exclude<BuildTool, 'conveyor' | 'pipe' | 'power-line'>, BuildingPlan>
@@ -71,7 +81,7 @@ export default function App() {
   const [demolishing, setDemolishing] = useState(false)
   const [demolishNote, setDemolishNote] = useState<string | null>(null)
   const [cargo, setCargo] = useState<BeltCargo[]>([])
-  const [catalog, setCatalog] = useState<ResearchDef[]>(loadResearch)
+  const [catalog, setCatalog] = useState<ResearchDef[]>(() => withBuiltInResearch(loadResearch()))
   const [adminOpen, setAdminOpen] = useState(isAdminRequest)
   const shipped = useRef<Shipment[]>([])
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
@@ -106,7 +116,7 @@ export default function App() {
 
   useEffect(() => {
     const syncAdmin = () => setAdminOpen(isAdminRequest())
-    const syncCatalog = () => setCatalog(loadResearch())
+    const syncCatalog = () => setCatalog(withBuiltInResearch(loadResearch()))
     window.addEventListener('hashchange', syncAdmin)
     window.addEventListener('popstate', syncAdmin)
     window.addEventListener('storage', syncCatalog)
@@ -200,7 +210,7 @@ export default function App() {
     url.pathname = '/'
     url.hash = ''
     window.history.pushState({}, '', `${url.pathname}${url.search}`)
-    setCatalog(loadResearch())
+    setCatalog(withBuiltInResearch(loadResearch()))
     setAdminOpen(false)
   }
 
@@ -283,6 +293,9 @@ export default function App() {
         if (!next) return current
         return keepSession(current, next)
       }
+      if (currentPlan.kind === 'battery' && !(current.completedResearch ?? []).includes(BATTERY_RESEARCH.id)) {
+        return current
+      }
       const next = commitPlacement(current.world, current.storages, currentPlan, currentPlacement)
       if (!next) return current
       const built = next.world.structures[next.world.structures.length - 1]
@@ -295,6 +308,9 @@ export default function App() {
       }
       if (built?.kind === 'steam-generator') {
         return { ...session, steams: { ...session.steams, [built.id]: emptySteam(built.id) } }
+      }
+      if (built?.kind === 'battery') {
+        return { ...session, batteries: { ...session.batteries, [built.id]: emptyBattery(built.id) } }
       }
       return session
     })
@@ -358,6 +374,7 @@ export default function App() {
           onPlaceLine={placeLine}
           cargo={cargo}
           belt={game.belt ?? {}}
+          batteries={game.batteries ?? {}}
         />
         <BottomNavigator
           tab={menu}
@@ -373,6 +390,7 @@ export default function App() {
           completedResearch={game.completedResearch ?? []}
           onCompleteResearch={completeResearch}
           onOpenAdmin={openAdmin}
+          batteries={game.batteries ?? {}}
         />
         {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
         {openAssembler && (

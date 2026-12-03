@@ -1,6 +1,7 @@
 import { countList, recipeById, type AssemblerState } from './assembler'
 import {
   ASSEMBLER_PLAN,
+  BATTERY_PLAN,
   CHEST_PLAN,
   CONVEYOR_PLAN,
   INPUT_PLAN,
@@ -57,6 +58,8 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
   delete belt[structure.id]
   const steams = { ...(state.steams ?? {}) }
   delete steams[structure.id]
+  const batteries = { ...(state.batteries ?? {}) }
+  delete batteries[structure.id]
   const base = {
     ...state,
     world,
@@ -65,6 +68,7 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
     labs,
     belt,
     steams,
+    batteries,
     researchPoints: state.researchPoints ?? 0,
     completedResearch: state.completedResearch ?? [],
   }
@@ -154,6 +158,8 @@ function planOf(kind: StructureKind): BuildingPlan | null {
       return PUMP_PLAN
     case 'steam-generator':
       return STEAM_PLAN
+    case 'battery':
+      return BATTERY_PLAN
     default:
       return null
   }

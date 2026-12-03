@@ -29,6 +29,7 @@ export type StructureKind =
   | 'water-wheel'
   | 'pump'
   | 'steam-generator'
+  | 'battery'
 
 /** 컨베이어가 물건을 보내는 쪽. */
 export type Direction = 'north' | 'east' | 'south' | 'west'

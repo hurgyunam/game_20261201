@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MAP_ZOOM_SPANS, VIEWPORT_TILES } from '../game/layout'
+import type { BatteryState } from '../game/power'
 import { CONSTRUCTION_RADIUS } from '../game/storage'
 import { mapWindowOrigin, structureAt, type Camera, type World } from '../game/world'
 import { StructureLayer } from './StructureLayer'
@@ -8,9 +9,10 @@ import { TileView } from './TileView'
 interface MapMenuProps {
   world: World
   camera: Camera
+  batteries: Record<string, BatteryState>
 }
 
-export function MapMenu({ world, camera }: MapMenuProps) {
+export function MapMenu({ world, camera, batteries }: MapMenuProps) {
   const [zoom, setZoom] = useState(0)
   const span = Math.min(MAP_ZOOM_SPANS[zoom], world.size)
   const origin = mapWindowOrigin(camera, world.size, span)
@@ -52,6 +54,7 @@ export function MapMenu({ world, camera }: MapMenuProps) {
           originY={origin.y}
           columns={span}
           rows={span}
+          batteries={batteries}
         />
         {command && (
           <div

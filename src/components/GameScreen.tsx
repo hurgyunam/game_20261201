@@ -15,6 +15,7 @@ import {
 } from '../game/build'
 import type { ItemId } from '../game/items'
 import { VIEWPORT_TILES } from '../game/layout'
+import type { BatteryState } from '../game/power'
 import { CONSTRUCTION_RADIUS, type Storage } from '../game/storage'
 import { clampCamera, structureAt, type Camera, type Direction, type World } from '../game/world'
 import { ConveyorMark, PipeMark, PowerLineMark } from './TileFace'
@@ -52,6 +53,7 @@ interface GameScreenProps {
   onPlaceLine: (tiles: DirectedPlacement[]) => void
   cargo: BeltCargo[]
   belt: Record<string, ItemId>
+  batteries: Record<string, BatteryState>
 }
 
 interface Drag {
@@ -91,6 +93,7 @@ export function GameScreen({
   onPlaceLine,
   cargo,
   belt,
+  batteries,
 }: GameScreenProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -390,7 +393,14 @@ export function GameScreen({
                   />
                 )
               })}
-            <StructureLayer world={world} originX={x0} originY={y0} columns={columns} rows={rows} />
+            <StructureLayer
+              world={world}
+              originX={x0}
+              originY={y0}
+              columns={columns}
+              rows={rows}
+              batteries={batteries}
+            />
             {deposits.map((deposit) => (
               <span
                 key={`amount-${deposit.x}:${deposit.y}`}
