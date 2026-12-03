@@ -16,7 +16,7 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor' | 'assembler'
+export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor' | 'assembler' | 'lab'
 
 /** 컨베이어가 물건을 보내는 쪽. */
 export type Direction = 'north' | 'east' | 'south' | 'west'

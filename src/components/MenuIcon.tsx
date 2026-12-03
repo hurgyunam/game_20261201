@@ -52,6 +52,14 @@ function paths(name: MenuIconName) {
           <path d="M14 24h4l-2 3-2-3z" fill="#d7dee6" />
         </>
       )
+    case 'lab':
+      return (
+        <>
+          <rect x="5" y="9" width="22" height="17" rx="2" fill="#3a2a55" />
+          <path d="M12 8h8v2.2l3.4 6.4a4.6 4.6 0 1 1-14.8 0L12 10.2V8z" fill="#d64545" />
+          <rect x="11.4" y="5.4" width="9.2" height="2.8" rx="0.8" fill="#d7dee6" />
+        </>
+      )
     case 'input':
       return (
         <>

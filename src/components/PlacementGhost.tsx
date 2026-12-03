@@ -2,6 +2,7 @@ import { BLOCK_LABEL, type BuildingPlan, type PlacementBlock } from '../game/bui
 import type { Direction } from '../game/world'
 import { AssemblerMark } from './AssemblerMark'
 import { ChestMark, PortMark } from './TileFace'
+import { LabMark } from './LabMark'
 import { MinerMark } from './MinerMark'
 
 const FACING_LABEL: Record<Direction, string> = {
@@ -39,6 +40,8 @@ export function PlacementGhost({ plan, left, top, width, height, block, facing }
         <ChestMark />
       ) : plan.kind === 'assembler' ? (
         <AssemblerMark />
+      ) : plan.kind === 'lab' ? (
+        <LabMark />
       ) : (
         <MinerMark />
       )}

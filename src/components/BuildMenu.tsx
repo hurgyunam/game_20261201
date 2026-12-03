@@ -16,6 +16,7 @@ export function BuildMenu({ selected, onSelect }: BuildMenuProps) {
           entry.id === 'chest' ||
           entry.id === 'conveyor' ||
           entry.id === 'assembler' ||
+          entry.id === 'lab' ||
           entry.id === 'input' ||
           entry.id === 'output'
             ? entry.id

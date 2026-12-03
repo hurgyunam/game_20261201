@@ -8,6 +8,7 @@ import {
   type AssemblerState,
 } from './assembler'
 import { DEPOSIT_ITEM, ITEM_ORDER, type ItemId } from './items'
+import { advanceLabs, emptyLab, insertSample, type LabState } from './lab'
 import { addItem, releaseEmptyStashes, spend, type Storage } from './storage'
 import type { StartedGame } from './start'
 import { DIRECTION_STEP, oppositeDirection, structureAt, type Direction, type Structure, type World } from './world'
@@ -30,32 +31,57 @@ export interface LogisticsStep {
  * 출력기만 있어도 빈 칸에 항목 하나를 올린다. 화살표는 건물에서 나오는 방향이다.
  * 벨트 위 항목은 한 번에 한 칸 진행한다. 다음 칸이 없거나 차 있으면 그 자리에서 멈춘다.
  * 입력기가 받을 수 있으면 그 건물로 들어가고, 아니면 벨트에 남는다.
+ * 연구소는 기초 연구 표본만 받는다. 들어간 뒤 1초가 지나면 연구 포인트가 1 오른다.
  * 상자·커맨드 센터에서는 보관함 순서의 마지막 종류부터 하나씩 꺼낸다.
  * 출력기가 여러 개면 더 위·더 왼쪽부터 작동한다.
  */
 export function stepLogistics(state: StartedGame): LogisticsStep {
+  const sourceLabs = state.labs ?? {}
+  const steppedLabs = advanceLabs(sourceLabs, MINING_MS)
+  let labs = steppedLabs.labs
+  let researchPoints = (state.researchPoints ?? 0) + steppedLabs.points
   let assemblers = advanceAll(state.assemblers)
   let storages = state.storages
   let world = state.world
 
   const sourceBelt = state.belt ?? {}
-  const moved = moveBelt(world, storages, assemblers, sourceBelt)
-  const spawned = spawnOutputs(world, moved.storages, moved.assemblers, moved.belt)
+  const moved = moveBelt(world, storages, assemblers, labs, sourceBelt)
+  const spawned = spawnOutputs(
+    world,
+    moved.storages,
+    moved.assemblers,
+    moved.labs,
+    moved.belt,
+    researchPoints,
+    state.completedResearch ?? [],
+  )
   world = spawned.world
   storages = spawned.storages
   assemblers = startReady(spawned.assemblers)
+  labs = spawned.labs
   const released = releaseEmptyStashes(world, storages)
   const belt = spawned.belt
   if (
     released.world === state.world &&
     released.storages === state.storages &&
     assemblers === state.assemblers &&
+    labs === sourceLabs &&
+    researchPoints === (state.researchPoints ?? 0) &&
     belt === sourceBelt
   ) {
     return { state, shipments: moved.shipments }
   }
   return {
-    state: { world: released.world, storages: released.storages, assemblers, belt },
+    state: {
+      ...state,
+      world: released.world,
+      storages: released.storages,
+      assemblers,
+      labs,
+      belt,
+      researchPoints,
+      completedResearch: state.completedResearch ?? [],
+    },
     shipments: moved.shipments,
   }
 }
@@ -163,11 +189,12 @@ function moveBelt(
   world: World,
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
+  labs: Record<string, LabState>,
   belt: Record<string, ItemId>,
 ) {
   const shipments: Shipment[] = []
   const occupied = Object.entries(belt).filter((entry): entry is [string, ItemId] => Boolean(entry[1]))
-  if (occupied.length === 0) return { belt, storages, assemblers, shipments }
+  if (occupied.length === 0) return { belt, storages, assemblers, labs, shipments }
 
   const structures = new Map(world.structures.map((structure) => [structure.id, structure]))
   const ordered = occupied
@@ -192,12 +219,13 @@ function moveBelt(
     const itemId = nextBelt[entry.id]
     if (!itemId) continue
     if (tile.port === 'input') {
-      const inserted = insertAt(world, storages, assemblers, tile, itemId)
+      const inserted = insertAt(world, storages, assemblers, labs, tile, itemId)
       if (inserted) {
         write()
         delete nextBelt[entry.id]
         storages = inserted.storages
         assemblers = inserted.assemblers
+        labs = inserted.labs
         continue
       }
     }
@@ -208,10 +236,11 @@ function moveBelt(
     write()
     delete nextBelt[entry.id]
     if (next.port === 'input') {
-      const inserted = insertAt(world, storages, assemblers, next, itemId)
+      const inserted = insertAt(world, storages, assemblers, labs, next, itemId)
       if (inserted) {
         storages = inserted.storages
         assemblers = inserted.assemblers
+        labs = inserted.labs
         shipments.push({
           itemId,
           tiles: [
@@ -240,7 +269,7 @@ function moveBelt(
     }
   }
 
-  return { belt: changed ? nextBelt : belt, storages, assemblers, shipments }
+  return { belt: changed ? nextBelt : belt, storages, assemblers, labs, shipments }
 }
 
 /** 출력기 칸이 비어 있으면 건물에서 항목 하나를 그 칸에 올린다. */
@@ -248,7 +277,10 @@ function spawnOutputs(
   world: World,
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
+  labs: Record<string, LabState>,
   belt: Record<string, ItemId>,
+  researchPoints: number,
+  completedResearch: string[],
 ) {
   let nextBelt = belt
   let changed = false
@@ -256,7 +288,15 @@ function spawnOutputs(
     if (nextBelt[port.id]) continue
     const offer = offerFrom(world, storages, assemblers, port)
     if (!offer) continue
-    const taken = offer.take({ world, storages, assemblers, belt: nextBelt })
+    const taken = offer.take({
+      world,
+      storages,
+      assemblers,
+      labs,
+      belt: nextBelt,
+      researchPoints,
+      completedResearch,
+    })
     if (!taken) continue
     world = taken.world
     storages = taken.storages
@@ -267,7 +307,7 @@ function spawnOutputs(
     }
     nextBelt[port.id] = offer.itemId
   }
-  return { world, storages, assemblers, belt: changed ? nextBelt : belt }
+  return { world, storages, assemblers, labs, belt: changed ? nextBelt : belt }
 }
 
 function flowDistance(world: World, structure: Structure) {
@@ -289,6 +329,7 @@ function insertAt(
   world: World,
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
+  labs: Record<string, LabState>,
   port: Structure,
   itemId: ItemId,
 ) {
@@ -297,13 +338,19 @@ function insertAt(
   if (target.kind === 'chest' || target.kind === 'command-center') {
     const storage = storages[target.id]
     if (!storage) return null
-    return { storages: { ...storages, [target.id]: addItem(storage, itemId, 1) }, assemblers }
+    return { storages: { ...storages, [target.id]: addItem(storage, itemId, 1) }, assemblers, labs }
+  }
+  if (target.kind === 'lab') {
+    const lab = labs[target.id] ?? emptyLab(target.id)
+    const inserted = insertSample(lab, itemId)
+    if (!inserted.accepted) return null
+    return { storages, assemblers, labs: { ...labs, [target.id]: inserted.state } }
   }
   if (target.kind !== 'assembler') return null
   const machine = assemblers[target.id] ?? emptyAssembler(target.id)
   const inserted = insertIncoming(machine, itemId, 1)
   if (inserted.accepted < 1) return null
-  return { storages, assemblers: { ...assemblers, [target.id]: inserted.state } }
+  return { storages, assemblers: { ...assemblers, [target.id]: inserted.state }, labs }
 }
 
 function neighborStructure(world: World, port: Structure, direction: Direction | null) {

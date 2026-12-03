@@ -24,6 +24,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler 
     occupied?.temporary ? 'is-stash' : '',
     occupied?.kind === 'miner' ? 'has-miner' : '',
     occupied?.kind === 'assembler' ? 'has-assembler' : '',
+    occupied?.kind === 'lab' ? 'has-lab' : '',
     occupied?.kind === 'conveyor' ? 'has-conveyor' : '',
     occupied?.port === 'input' ? 'has-input' : '',
     occupied?.port === 'output' ? 'has-output' : '',
@@ -38,7 +39,7 @@ export function TileView({ x, y, tile, occupied, onOpenStorage, onOpenAssembler 
       direction={occupied?.dir}
       port={occupied?.port}
       portDir={occupied?.portDir}
-      drawMark={Boolean(anchor && anchor.kind !== 'miner' && anchor.kind !== 'assembler')}
+      drawMark={Boolean(anchor && anchor.kind !== 'miner' && anchor.kind !== 'assembler' && anchor.kind !== 'lab')}
     />
   )
   const storageId = anchor && isItemStorage(anchor.kind) ? anchor.id : null

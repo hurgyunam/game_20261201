@@ -9,7 +9,7 @@ export interface BuildCost {
 }
 
 export interface BuildingPlan {
-  id: 'miner' | 'chest' | 'conveyor' | 'assembler' | PortKind
+  id: 'miner' | 'chest' | 'conveyor' | 'assembler' | 'lab' | PortKind
   name: string
   kind: StructureKind
   w: number
@@ -60,6 +60,19 @@ export const ASSEMBLER_PLAN: BuildingPlan = {
   ],
 }
 
+/** 가로 2, 세로 2. 철판 10과 구리판 10을 쓴다. */
+export const LAB_PLAN: BuildingPlan = {
+  id: 'lab',
+  name: '연구소',
+  kind: 'lab',
+  w: 2,
+  h: 2,
+  cost: [
+    { id: 'iron-plate', count: 10 },
+    { id: 'copper-plate', count: 10 },
+  ],
+}
+
 /** 컨베이어 한 칸 위에 올린다. 철판 하나를 쓴다. */
 export const INPUT_PLAN: BuildingPlan = {
   id: 'input',
@@ -80,7 +93,7 @@ export const OUTPUT_PLAN: BuildingPlan = {
   cost: [{ id: 'iron-plate', count: 1 }],
 }
 
-export type BuildTool = 'miner' | 'chest' | 'conveyor' | 'assembler' | PortKind
+export type BuildTool = 'miner' | 'chest' | 'conveyor' | 'assembler' | 'lab' | PortKind
 
 export function isPortPlan(plan: BuildingPlan): plan is BuildingPlan & { id: PortKind } {
   return plan.id === 'input' || plan.id === 'output'

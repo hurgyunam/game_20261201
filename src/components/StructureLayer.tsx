@@ -1,5 +1,6 @@
 import type { World } from '../game/world'
 import { AssemblerMark } from './AssemblerMark'
+import { LabMark } from './LabMark'
 import { MinerMark } from './MinerMark'
 
 interface StructureLayerProps {
@@ -14,7 +15,7 @@ export function StructureLayer({ world, originX, originY, columns, rows }: Struc
   if (columns <= 0 || rows <= 0) return null
 
   const visible = world.structures.filter((structure) => {
-    if (structure.kind !== 'miner' && structure.kind !== 'assembler') return false
+    if (structure.kind !== 'miner' && structure.kind !== 'assembler' && structure.kind !== 'lab') return false
     if (structure.x + structure.w <= originX || structure.y + structure.h <= originY) return false
     if (structure.x >= originX + columns || structure.y >= originY + rows) return false
     return true
@@ -32,7 +33,13 @@ export function StructureLayer({ world, originX, originY, columns, rows }: Struc
         height: `${(structure.h / rows) * 100}%`,
       }}
     >
-      {structure.kind === 'assembler' ? <AssemblerMark /> : <MinerMark />}
+      {structure.kind === 'assembler' ? (
+        <AssemblerMark />
+      ) : structure.kind === 'lab' ? (
+        <LabMark />
+      ) : (
+        <MinerMark />
+      )}
     </div>
   ))
 }

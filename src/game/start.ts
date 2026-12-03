@@ -1,5 +1,6 @@
 import type { AssemblerState } from './assembler'
 import { DEPOSIT_ITEM, STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
+import type { LabState } from './lab'
 import { isItemStorage, stacksFrom, type Storage } from './storage'
 import { createWorld, type DepositKind, type World, type WorldTile } from './world'
 
@@ -7,8 +8,26 @@ export interface StartedGame {
   world: World
   storages: Record<string, Storage>
   assemblers: Record<string, AssemblerState>
+  labs: Record<string, LabState>
+  /** 게임 전체에서 하나인 연구 포인트. */
+  researchPoints: number
+  /** 마친 연구 id. */
+  completedResearch: string[]
   /** 컨베이어 칸에 올라 있는 항목. 칸마다 하나. */
   belt: Record<string, ItemId>
+}
+
+/** 건설·물류가 월드와 보관함만 바꿀 때 연구 진행은 그대로 둔다. */
+export function keepSession(current: StartedGame, next: Pick<StartedGame, 'world' | 'storages'>): StartedGame {
+  return {
+    world: next.world,
+    storages: next.storages,
+    assemblers: current.assemblers,
+    labs: current.labs ?? {},
+    belt: current.belt ?? {},
+    researchPoints: current.researchPoints ?? 0,
+    completedResearch: current.completedResearch ?? [],
+  }
 }
 
 /** 커맨드 센터를 두고, 주변에서 자원을 걷어 그 보관함에만 넣은 뒤 시작 물자를 더한다. */
@@ -32,7 +51,7 @@ export function startGame(): StartedGame {
     }
   }
 
-  return { world, storages, assemblers: {}, belt: {} }
+  return { world, storages, assemblers: {}, labs: {}, belt: {}, researchPoints: 0, completedResearch: [] }
 }
 
 interface Spot {

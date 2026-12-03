@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AdminPage } from './components/AdminPage'
 import { AssemblerPopup } from './components/AssemblerPopup'
 import { BottomNavigator } from './components/BottomNavigator'
 import { GameScreen, type BeltCargo } from './components/GameScreen'
@@ -9,6 +10,7 @@ import {
   ASSEMBLER_PLAN,
   CHEST_PLAN,
   INPUT_PLAN,
+  LAB_PLAN,
   MINER_PLAN,
   OUTPUT_PLAN,
   centerPlacement,
@@ -24,9 +26,11 @@ import {
 } from './game/build'
 import { craft, type Recipe } from './game/craft'
 import { demolishAt } from './game/demolish'
+import { emptyLab } from './game/lab'
 import { MINING_MS, stepLogistics, type Shipment } from './game/logistics'
 import type { MenuTab } from './game/menus'
-import { startGame } from './game/start'
+import { finishResearch, isAdminRequest, isLocalHost, loadResearch, type ResearchDef } from './game/research'
+import { keepSession, startGame } from './game/start'
 import { releaseEmptyStashes } from './game/storage'
 import { initialCamera, turnDirection, type Direction } from './game/world'
 
@@ -34,6 +38,7 @@ const STRUCTURE_PLANS = {
   miner: MINER_PLAN,
   chest: CHEST_PLAN,
   assembler: ASSEMBLER_PLAN,
+  lab: LAB_PLAN,
   input: INPUT_PLAN,
   output: OUTPUT_PLAN,
 } satisfies Record<Exclude<BuildTool, 'conveyor'>, BuildingPlan>
@@ -54,6 +59,8 @@ export default function App() {
   const [demolishing, setDemolishing] = useState(false)
   const [demolishNote, setDemolishNote] = useState<string | null>(null)
   const [cargo, setCargo] = useState<BeltCargo[]>([])
+  const [catalog, setCatalog] = useState<ResearchDef[]>(loadResearch)
+  const [adminOpen, setAdminOpen] = useState(isAdminRequest)
   const shipped = useRef<Shipment[]>([])
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
   const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
@@ -83,6 +90,21 @@ export default function App() {
       ])
     }, MINING_MS)
     return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const syncAdmin = () => setAdminOpen(isAdminRequest())
+    const syncCatalog = () => setCatalog(loadResearch())
+    window.addEventListener('hashchange', syncAdmin)
+    window.addEventListener('popstate', syncAdmin)
+    window.addEventListener('storage', syncCatalog)
+    window.addEventListener('focus', syncCatalog)
+    return () => {
+      window.removeEventListener('hashchange', syncAdmin)
+      window.removeEventListener('popstate', syncAdmin)
+      window.removeEventListener('storage', syncCatalog)
+      window.removeEventListener('focus', syncCatalog)
+    }
   }, [])
 
   useEffect(() => {
@@ -140,6 +162,34 @@ export default function App() {
       return { ...current, storages: next.storages, assemblers: next.assemblers }
     })
     setAssemblerAlert(blocked ? ASSEMBLER_BLOCKED : null)
+  }
+
+  function completeResearch(id: string) {
+    setGame((current) => {
+      const completed = finishResearch(catalog, current.completedResearch ?? [], current.researchPoints ?? 0, id)
+      if (!completed) return current
+      return {
+        ...current,
+        completedResearch: completed.completed,
+        researchPoints: completed.researchPoints,
+      }
+    })
+  }
+
+  function openAdmin() {
+    const url = new URL(window.location.href)
+    url.hash = '/admin'
+    window.history.pushState({}, '', `${url.pathname}${url.search}#/admin`)
+    setAdminOpen(true)
+  }
+
+  function closeAdmin() {
+    const url = new URL(window.location.href)
+    url.pathname = '/'
+    url.hash = ''
+    window.history.pushState({}, '', `${url.pathname}${url.search}`)
+    setCatalog(loadResearch())
+    setAdminOpen(false)
   }
 
   function craftRecipe(recipe: Recipe) {
@@ -219,17 +269,19 @@ export default function App() {
       if (isPortPlan(currentPlan)) {
         const next = commitPort(current.world, current.storages, currentPlan, currentPlacement, currentFacing)
         if (!next) return current
-        return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
+        return keepSession(current, next)
       }
       const next = commitPlacement(current.world, current.storages, currentPlan, currentPlacement)
       if (!next) return current
       const built = next.world.structures[next.world.structures.length - 1]
-      if (built?.kind !== 'assembler') return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
-      return {
-        ...next,
-        assemblers: { ...current.assemblers, [built.id]: emptyAssembler(built.id) },
-        belt: current.belt ?? {},
+      const session = keepSession(current, next)
+      if (built?.kind === 'assembler') {
+        return { ...session, assemblers: { ...session.assemblers, [built.id]: emptyAssembler(built.id) } }
       }
+      if (built?.kind === 'lab') {
+        return { ...session, labs: { ...session.labs, [built.id]: emptyLab(built.id) } }
+      }
+      return session
     })
     setBuildTool(null)
     setPlacement(null)
@@ -239,14 +291,28 @@ export default function App() {
     setGame((current) => {
       const next = commitConveyorLine(current.world, current.storages, tiles)
       if (!next) return current
-      return { ...next, assemblers: current.assemblers, belt: current.belt ?? {} }
+      return keepSession(current, next)
     })
+  }
+
+  if (adminOpen) {
+    if (!isLocalHost()) {
+      return (
+        <main className="admin-page">
+          <p className="admin-note">연구 항목 편집은 localhost에서만 열 수 있습니다.</p>
+          <button type="button" onClick={closeAdmin}>
+            게임으로
+          </button>
+        </main>
+      )
+    }
+    return <AdminPage onClose={closeAdmin} />
   }
 
   return (
     <div className="stage">
       <div className="phone">
-        <Hud />
+        <Hud researchPoints={game.researchPoints ?? 0} />
         <GameScreen
           world={game.world}
           storages={game.storages}
@@ -282,6 +348,11 @@ export default function App() {
           onSelectBuild={selectBuild}
           craftStorage={craftStorage}
           onCraft={craftRecipe}
+          researchPoints={game.researchPoints ?? 0}
+          catalog={catalog}
+          completedResearch={game.completedResearch ?? []}
+          onCompleteResearch={completeResearch}
+          onOpenAdmin={openAdmin}
         />
         {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
         {openAssembler && (

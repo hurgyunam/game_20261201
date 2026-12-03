@@ -4,6 +4,7 @@ import {
   CHEST_PLAN,
   CONVEYOR_PLAN,
   INPUT_PLAN,
+  LAB_PLAN,
   MINER_PLAN,
   OUTPUT_PLAN,
   type BuildCost,
@@ -43,11 +44,23 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
   delete storages[structure.id]
   const assemblers: Record<string, AssemblerState> = { ...state.assemblers }
   delete assemblers[structure.id]
+  const labs = { ...(state.labs ?? {}) }
+  delete labs[structure.id]
   const belt = { ...(state.belt ?? {}) }
   delete belt[structure.id]
+  const base = {
+    ...state,
+    world,
+    storages,
+    assemblers,
+    labs,
+    belt,
+    researchPoints: state.researchPoints ?? 0,
+    completedResearch: state.completedResearch ?? [],
+  }
 
   if (refund.length === 0) {
-    return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
+    return { state: base, removedId: structure.id, notice: null }
   }
 
   if (receiver) {
@@ -56,13 +69,13 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
       for (const item of refund) storage = addItem(storage, item.id, item.count)
       storages[receiver.id] = storage
     }
-    return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
+    return { state: { ...base, storages }, removedId: structure.id, notice: null }
   }
 
   const placed = placeStash(world, structure.x, structure.y, refund)
   world = placed.world
   storages[placed.storage.id] = placed.storage
-  return { state: { world, storages, assemblers, belt }, removedId: structure.id, notice: null }
+  return { state: { ...base, world, storages }, removedId: structure.id, notice: null }
 }
 
 function withCarried(refund: BuildCost[], itemId: ItemId | undefined): BuildCost[] {
@@ -88,7 +101,9 @@ function refundOf(state: StartedGame, structure: Structure): BuildCost[] {
           ? CONVEYOR_PLAN
           : structure.kind === 'assembler'
             ? ASSEMBLER_PLAN
-            : null
+            : structure.kind === 'lab'
+              ? LAB_PLAN
+              : null
   if (plan) for (const item of plan.cost) add(item.id, item.count)
   if (structure.port === 'input') for (const item of INPUT_PLAN.cost) add(item.id, item.count)
   if (structure.port === 'output') for (const item of OUTPUT_PLAN.cost) add(item.id, item.count)
@@ -101,6 +116,11 @@ function refundOf(state: StartedGame, structure: Structure): BuildCost[] {
   if (structure.kind === 'assembler') {
     const machine = state.assemblers[structure.id]
     if (machine) for (const item of assemblerContents(machine)) add(item.id, item.count)
+  }
+
+  if (structure.kind === 'lab') {
+    const lab = state.labs?.[structure.id]
+    if (lab && lab.held > 0) add('science-pack', lab.held)
   }
 
   return countList(counts)

@@ -3,10 +3,12 @@ import type { BuildTool } from '../game/build'
 import { MENU_TABS, type MenuTab } from '../game/menus'
 import type { Camera, World } from '../game/world'
 import type { Recipe } from '../game/craft'
+import type { ResearchDef } from '../game/research'
 import type { Storage } from '../game/storage'
 import { BuildMenu } from './BuildMenu'
 import { CraftMenu } from './CraftMenu'
 import { MapMenu } from './MapMenu'
+import { ResearchMenu } from './ResearchMenu'
 
 interface BottomNavigatorProps {
   tab: MenuTab
@@ -17,6 +19,11 @@ interface BottomNavigatorProps {
   onSelectBuild: (tool: BuildTool) => void
   craftStorage: Storage | null
   onCraft: (recipe: Recipe) => void
+  researchPoints: number
+  catalog: ResearchDef[]
+  completedResearch: string[]
+  onCompleteResearch: (id: string) => void
+  onOpenAdmin: () => void
 }
 
 export function BottomNavigator({
@@ -28,6 +35,11 @@ export function BottomNavigator({
   onSelectBuild,
   craftStorage,
   onCraft,
+  researchPoints,
+  catalog,
+  completedResearch,
+  onCompleteResearch,
+  onOpenAdmin,
 }: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
@@ -53,8 +65,17 @@ export function BottomNavigator({
         {tab === 'build' && <BuildMenu selected={buildTool} onSelect={onSelectBuild} />}
         {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
         {tab === 'map' && <MapMenu world={world} camera={camera} />}
+        {tab === 'research' && (
+          <ResearchMenu
+            points={researchPoints}
+            catalog={catalog}
+            completed={completedResearch}
+            onComplete={onCompleteResearch}
+            onOpenAdmin={onOpenAdmin}
+          />
+        )}
       </div>
-      <div className="tab-bar" role="tablist" onKeyDown={moveTab}>
+      <div className="tab-bar" role="tablist" onKeyDown={moveTab} style={{ gridTemplateColumns: `repeat(${MENU_TABS.length}, minmax(0, 1fr))` }}>
         {MENU_TABS.map((item, index) => {
           const selected = item.id === tab
           return (

@@ -63,6 +63,8 @@ button {
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 44px;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   background: var(--hud);
@@ -74,6 +76,14 @@ button {
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+
+.hud-points {
+  margin: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .game-screen {
@@ -176,8 +186,17 @@ button {
   inset: 6%;
 }
 
+.structure-lab .mark-lab,
+.placement-ghost .mark-lab {
+  inset: 8%;
+}
+
 .tile.has-assembler {
   background-image: linear-gradient(rgba(127, 208, 194, 0.2), rgba(127, 208, 194, 0.2));
+}
+
+.tile.has-lab {
+  background-image: linear-gradient(rgba(176, 140, 214, 0.24), rgba(176, 140, 214, 0.24));
 }
 
 .placement-ghost {
@@ -854,6 +873,209 @@ button {
 .swatch-miner { background: #8d98a3; }
 .swatch-conveyor { background: #c4a574; }
 .swatch-chest { background: #c48645; }
+
+.research-admin-link {
+  align-self: flex-start;
+  margin: 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.research-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px 12px;
+  list-style: none;
+}
+
+.research-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--card);
+  cursor: pointer;
+  text-align: left;
+}
+
+.research-row span:first-child {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.research-row span:last-child {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.research-row:not(:disabled) span:last-child {
+  color: var(--accent);
+}
+
+.research-row:disabled {
+  cursor: default;
+}
+
+.research-row.is-done {
+  opacity: 0.72;
+}
+
+.research-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-page {
+  min-height: 100dvh;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.admin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-bar h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.admin-bar button,
+.admin-add button,
+.admin-delete {
+  border: 0;
+  border-radius: 10px;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.admin-bar button,
+.admin-add button {
+  padding: 8px 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.admin-note,
+.admin-error {
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.admin-error {
+  color: #ffd7cf;
+}
+
+.admin-add {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.admin-item-head {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.admin-add label,
+.admin-item label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-add label.admin-cost,
+.admin-item label.admin-cost {
+  flex: 0 0 96px;
+}
+
+.admin-add input,
+.admin-item input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.admin-item fieldset {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.admin-item legend {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-item fieldset p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.admin-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.admin-delete {
+  align-self: flex-start;
+  padding: 6px 10px;
+  color: #ffd7cf;
+}
 
 .storage-count {
   font-variant-numeric: tabular-nums;
