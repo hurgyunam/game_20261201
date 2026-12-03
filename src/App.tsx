@@ -13,11 +13,18 @@ import {
   LAB_PLAN,
   MINER_PLAN,
   OUTPUT_PLAN,
+  POWERED_MINER_PLAN,
+  PUMP_PLAN,
+  STEAM_PLAN,
+  WATER_WHEEL_PLAN,
   centerPlacement,
   clampPlacement,
   commitConveyorLine,
+  commitPipeLine,
   commitPlacement,
   commitPort,
+  commitPowerLine,
+  isLineTool,
   isPortPlan,
   type BuildTool,
   type BuildingPlan,
@@ -27,7 +34,8 @@ import {
 import { craft, type Recipe } from './game/craft'
 import { demolishAt } from './game/demolish'
 import { emptyLab } from './game/lab'
-import { MINING_MS, stepLogistics, type Shipment } from './game/logistics'
+import { TICK_MS, stepLogistics, type Shipment } from './game/logistics'
+import { emptySteam } from './game/power'
 import type { MenuTab } from './game/menus'
 import { finishResearch, isAdminRequest, isLocalHost, loadResearch, type ResearchDef } from './game/research'
 import { keepSession, startGame } from './game/start'
@@ -36,12 +44,16 @@ import { initialCamera, turnDirection, type Direction } from './game/world'
 
 const STRUCTURE_PLANS = {
   miner: MINER_PLAN,
+  'powered-miner': POWERED_MINER_PLAN,
   chest: CHEST_PLAN,
   assembler: ASSEMBLER_PLAN,
   lab: LAB_PLAN,
+  'water-wheel': WATER_WHEEL_PLAN,
+  pump: PUMP_PLAN,
+  'steam-generator': STEAM_PLAN,
   input: INPUT_PLAN,
   output: OUTPUT_PLAN,
-} satisfies Record<Exclude<BuildTool, 'conveyor'>, BuildingPlan>
+} satisfies Record<Exclude<BuildTool, 'conveyor' | 'pipe' | 'power-line'>, BuildingPlan>
 
 const ASSEMBLER_BLOCKED = '들어온 재료를 둘 반경 5칸 안의 상자가 없습니다.'
 
@@ -65,7 +77,7 @@ export default function App() {
   const openStorage = openStorageId ? game.storages[openStorageId] : undefined
   const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
   const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
-  const plan = buildTool && buildTool !== 'conveyor' ? STRUCTURE_PLANS[buildTool] : null
+  const plan = buildTool && !isLineTool(buildTool) ? STRUCTURE_PLANS[buildTool] : null
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -85,10 +97,10 @@ export default function App() {
           itemId: shipment.itemId,
           tiles: shipment.tiles,
           born: now,
-          duration: MINING_MS,
+          duration: TICK_MS,
         })),
       ])
-    }, MINING_MS)
+    }, TICK_MS)
     return () => window.clearInterval(timer)
   }, [])
 
@@ -245,7 +257,7 @@ export default function App() {
     }
     setBuildTool(tool)
     setFacing('north')
-    if (tool === 'conveyor') {
+    if (isLineTool(tool)) {
       setPlacement(null)
       return
     }
@@ -281,15 +293,23 @@ export default function App() {
       if (built?.kind === 'lab') {
         return { ...session, labs: { ...session.labs, [built.id]: emptyLab(built.id) } }
       }
+      if (built?.kind === 'steam-generator') {
+        return { ...session, steams: { ...session.steams, [built.id]: emptySteam(built.id) } }
+      }
       return session
     })
     setBuildTool(null)
     setPlacement(null)
   }
 
-  function placeConveyors(tiles: DirectedPlacement[]) {
+  function placeLine(tiles: DirectedPlacement[]) {
     setGame((current) => {
-      const next = commitConveyorLine(current.world, current.storages, tiles)
+      const next =
+        buildTool === 'pipe'
+          ? commitPipeLine(current.world, current.storages, tiles)
+          : buildTool === 'power-line'
+            ? commitPowerLine(current.world, current.storages, tiles)
+            : commitConveyorLine(current.world, current.storages, tiles)
       if (!next) return current
       return keepSession(current, next)
     })
@@ -320,7 +340,7 @@ export default function App() {
           plan={plan}
           placement={placement}
           facing={plan && isPortPlan(plan) ? facing : null}
-          conveyor={buildTool === 'conveyor'}
+          lineTool={buildTool && isLineTool(buildTool) ? buildTool : null}
           demolishing={demolishing}
           demolishNote={demolishNote}
           onToggleDemolish={toggleDemolish}
@@ -335,7 +355,7 @@ export default function App() {
             setBuildTool(null)
             setPlacement(null)
           }}
-          onPlaceConveyors={placeConveyors}
+          onPlaceLine={placeLine}
           cargo={cargo}
           belt={game.belt ?? {}}
         />

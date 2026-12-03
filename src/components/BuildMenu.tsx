@@ -1,4 +1,4 @@
-import type { BuildTool } from '../game/build'
+import { isBuildTool, type BuildTool } from '../game/build'
 import { BUILD_ENTRIES } from '../game/menus'
 import { MenuIcon } from './MenuIcon'
 
@@ -11,16 +11,7 @@ export function BuildMenu({ selected, onSelect }: BuildMenuProps) {
   return (
     <ul className="menu-grid" aria-label="건설 목록">
       {BUILD_ENTRIES.map((entry) => {
-        const tool =
-          entry.id === 'miner' ||
-          entry.id === 'chest' ||
-          entry.id === 'conveyor' ||
-          entry.id === 'assembler' ||
-          entry.id === 'lab' ||
-          entry.id === 'input' ||
-          entry.id === 'output'
-            ? entry.id
-            : null
+        const tool = isBuildTool(entry.id) ? entry.id : null
         const active = tool !== null && selected === tool
         return (
           <li key={entry.id}>

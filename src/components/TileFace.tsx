@@ -19,7 +19,8 @@ const ORE: Record<DepositKind, { light: string; dark: string }> = {
 
 export function TileFace({ tile, structureKind, direction, port, portDir, drawMark = true }: TileFaceProps) {
   const showTree = tile.tree && !structureKind
-  if (!tile.deposit && !showTree && !(drawMark && structureKind)) return null
+  const showPower = Boolean(tile.powerLineId)
+  if (!tile.deposit && !showTree && !(drawMark && structureKind) && !showPower) return null
 
   return (
     <>
@@ -28,7 +29,11 @@ export function TileFace({ tile, structureKind, direction, port, portDir, drawMa
       {drawMark && structureKind === 'command-center' && <CommandCenterMark />}
       {drawMark && structureKind === 'chest' && <ChestMark />}
       {drawMark && structureKind === 'conveyor' && direction && <ConveyorMark direction={direction} />}
+      {drawMark && structureKind === 'pipe' && <PipeMark />}
+      {drawMark && structureKind === 'water-wheel' && <WaterWheelMark />}
+      {drawMark && structureKind === 'pump' && <PumpMark />}
       {drawMark && port && portDir && <PortMark kind={port} direction={portDir} />}
+      {showPower && <PowerLineMark />}
     </>
   )
 }
@@ -62,6 +67,62 @@ export function ChestMark() {
       <path d="M5 13h22v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V13z" fill="#8a5424" />
       <path d="M5 13c0-4 4.5-7 11-7s11 3 11 7H5z" fill="#c48645" />
       <rect x="14" y="16" width="4" height="4" rx="0.6" fill="#f2b544" />
+    </svg>
+  )
+}
+
+export function PipeMark() {
+  return (
+    <svg className="mark mark-pipe" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="0" y="11" width="32" height="10" rx="3" fill="#2f6f9a" />
+      <rect x="11" y="0" width="10" height="32" rx="3" fill="#3f8fd2" />
+      <circle cx="16" cy="16" r="3.2" fill="#d7eef8" />
+    </svg>
+  )
+}
+
+export function PowerLineMark() {
+  return (
+    <svg className="mark mark-power-line" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="4" y="14" width="24" height="4" rx="1" fill="#8a6238" />
+      <circle cx="16" cy="16" r="6" fill="#f2b544" />
+      <circle cx="16" cy="16" r="2.2" fill="#2a333b" />
+      <rect x="14.2" y="8" width="3.6" height="4" rx="0.6" fill="#f2b544" />
+      <rect x="14.2" y="20" width="3.6" height="4" rx="0.6" fill="#f2b544" />
+    </svg>
+  )
+}
+
+export function WaterWheelMark() {
+  return (
+    <svg className="mark mark-water-wheel" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="11" fill="#6a4a2e" />
+      <circle cx="16" cy="16" r="7" fill="#c48645" />
+      <path d="M16 5v22M5 16h22M8 8l16 16M24 8 8 24" stroke="#f2e2c4" strokeWidth="1.6" />
+      <circle cx="16" cy="16" r="2.4" fill="#2a2118" />
+    </svg>
+  )
+}
+
+export function PumpMark() {
+  return (
+    <svg className="mark mark-pump" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="7" y="14" width="18" height="12" rx="2" fill="#5c6b73" />
+      <rect x="13" y="6" width="6" height="10" rx="1" fill="#d7dee6" />
+      <path d="M10 20h12" stroke="#7ec8e3" strokeWidth="2" />
+      <circle cx="22" cy="12" r="3" fill="#3f8fd2" />
+    </svg>
+  )
+}
+
+export function SteamMark() {
+  return (
+    <svg className="mark mark-steam" viewBox="0 0 64 32" aria-hidden="true">
+      <rect x="2" y="8" width="60" height="20" rx="3" fill="#5c463c" />
+      <rect x="6" y="12" width="22" height="12" rx="2" fill="#1c1412" />
+      <path d="M12 22c0-4 3-4 3-7 3 3 6 3 6 7a4.5 4.5 0 0 1-9 0z" fill="#f27a3a" />
+      <rect x="34" y="6" width="16" height="22" rx="2" fill="#7a6256" />
+      <circle cx="42" cy="16" r="4" fill="#f2b544" />
     </svg>
   )
 }

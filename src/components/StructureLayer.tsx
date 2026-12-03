@@ -1,7 +1,18 @@
-import type { World } from '../game/world'
+import type { StructureKind, World } from '../game/world'
 import { AssemblerMark } from './AssemblerMark'
 import { LabMark } from './LabMark'
 import { MinerMark } from './MinerMark'
+import { SteamMark } from './TileFace'
+
+function isLayerKind(kind: StructureKind) {
+  return (
+    kind === 'miner' ||
+    kind === 'powered-miner' ||
+    kind === 'assembler' ||
+    kind === 'lab' ||
+    kind === 'steam-generator'
+  )
+}
 
 interface StructureLayerProps {
   world: World
@@ -15,7 +26,7 @@ export function StructureLayer({ world, originX, originY, columns, rows }: Struc
   if (columns <= 0 || rows <= 0) return null
 
   const visible = world.structures.filter((structure) => {
-    if (structure.kind !== 'miner' && structure.kind !== 'assembler' && structure.kind !== 'lab') return false
+    if (!isLayerKind(structure.kind)) return false
     if (structure.x + structure.w <= originX || structure.y + structure.h <= originY) return false
     if (structure.x >= originX + columns || structure.y >= originY + rows) return false
     return true
@@ -37,8 +48,10 @@ export function StructureLayer({ world, originX, originY, columns, rows }: Struc
         <AssemblerMark />
       ) : structure.kind === 'lab' ? (
         <LabMark />
+      ) : structure.kind === 'steam-generator' ? (
+        <SteamMark />
       ) : (
-        <MinerMark />
+        <MinerMark powered={structure.kind === 'powered-miner'} />
       )}
     </div>
   ))

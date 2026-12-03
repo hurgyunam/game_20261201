@@ -1,6 +1,7 @@
 import type { AssemblerState } from './assembler'
 import { DEPOSIT_ITEM, STARTER_HARVEST, STARTER_SUPPLIES, WOOD_PER_TREE, type ItemId } from './items'
 import type { LabState } from './lab'
+import type { SteamState } from './power'
 import { isItemStorage, stacksFrom, type Storage } from './storage'
 import { createWorld, type DepositKind, type World, type WorldTile } from './world'
 
@@ -15,6 +16,10 @@ export interface StartedGame {
   completedResearch: string[]
   /** 컨베이어 칸에 올라 있는 항목. 칸마다 하나. */
   belt: Record<string, ItemId>
+  /** 증기 발전기에 쌓인 석탄과 타고 있는 시간. */
+  steams: Record<string, SteamState>
+  /** 물류가 흐른 시간. 재래식 채굴기는 1초마다, 동력 채굴기는 0.5초마다 캔다. */
+  clockMs: number
 }
 
 /** 건설·물류가 월드와 보관함만 바꿀 때 연구 진행은 그대로 둔다. */
@@ -25,6 +30,8 @@ export function keepSession(current: StartedGame, next: Pick<StartedGame, 'world
     assemblers: current.assemblers,
     labs: current.labs ?? {},
     belt: current.belt ?? {},
+    steams: current.steams ?? {},
+    clockMs: current.clockMs ?? 0,
     researchPoints: current.researchPoints ?? 0,
     completedResearch: current.completedResearch ?? [],
   }
@@ -51,7 +58,17 @@ export function startGame(): StartedGame {
     }
   }
 
-  return { world, storages, assemblers: {}, labs: {}, belt: {}, researchPoints: 0, completedResearch: [] }
+  return {
+    world,
+    storages,
+    assemblers: {},
+    labs: {},
+    belt: {},
+    steams: {},
+    clockMs: 0,
+    researchPoints: 0,
+    completedResearch: [],
+  }
 }
 
 interface Spot {

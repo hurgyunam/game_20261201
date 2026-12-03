@@ -9,7 +9,19 @@ export interface BuildCost {
 }
 
 export interface BuildingPlan {
-  id: 'miner' | 'chest' | 'conveyor' | 'assembler' | 'lab' | PortKind
+  id:
+    | 'miner'
+    | 'powered-miner'
+    | 'chest'
+    | 'conveyor'
+    | 'pipe'
+    | 'power-line'
+    | 'assembler'
+    | 'lab'
+    | 'water-wheel'
+    | 'pump'
+    | 'steam-generator'
+    | PortKind
   name: string
   kind: StructureKind
   w: number
@@ -17,14 +29,24 @@ export interface BuildingPlan {
   cost: BuildCost[]
 }
 
-/** 채굴기 하나는 보관함의 채굴기 하나를 쓴다. */
+/** 재래식 채굴기 하나는 보관함의 재래식 채굴기 하나를 쓴다. 동력이 없어도 캔다. */
 export const MINER_PLAN: BuildingPlan = {
   id: 'miner',
-  name: '채굴기',
+  name: '재래식 채굴기',
   kind: 'miner',
   w: 2,
   h: 2,
   cost: [{ id: 'miner', count: 1 }],
+}
+
+/** 동력 채굴기 하나는 보관함의 채굴기 하나를 쓴다. 동력이 있어야 캔다. */
+export const POWERED_MINER_PLAN: BuildingPlan = {
+  id: 'powered-miner',
+  name: '채굴기',
+  kind: 'powered-miner',
+  w: 2,
+  h: 2,
+  cost: [{ id: 'powered-miner', count: 1 }],
 }
 
 /** 나무상자 하나는 보관함의 나무상자 하나를 쓴다. */
@@ -47,6 +69,26 @@ export const CONVEYOR_PLAN: BuildingPlan = {
   cost: [{ id: 'conveyor', count: 1 }],
 }
 
+/** 수도관 한 칸은 보관함의 수도관 하나를 쓴다. 방향 없이 이어진다. */
+export const PIPE_PLAN: BuildingPlan = {
+  id: 'pipe',
+  name: '수도관',
+  kind: 'pipe',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'pipe', count: 1 }],
+}
+
+/** 동력선 한 칸은 보관함의 동력선 하나를 쓴다. 컨베이어·수도관 위에 겹친다. */
+export const POWER_LINE_PLAN: BuildingPlan = {
+  id: 'power-line',
+  name: '동력선',
+  kind: 'power-line',
+  w: 1,
+  h: 1,
+  cost: [{ id: 'power-line', count: 1 }],
+}
+
 /** 가로 2, 세로 3. 철판 8과 구리판 4를 쓴다. */
 export const ASSEMBLER_PLAN: BuildingPlan = {
   id: 'assembler',
@@ -57,6 +99,46 @@ export const ASSEMBLER_PLAN: BuildingPlan = {
   cost: [
     { id: 'iron-plate', count: 8 },
     { id: 'copper-plate', count: 4 },
+  ],
+}
+
+/** 물 칸에만 둔다. 나무 8과 철판 4를 쓴다. */
+export const WATER_WHEEL_PLAN: BuildingPlan = {
+  id: 'water-wheel',
+  name: '물레방아',
+  kind: 'water-wheel',
+  w: 1,
+  h: 1,
+  cost: [
+    { id: 'wood', count: 8 },
+    { id: 'iron-plate', count: 4 },
+  ],
+}
+
+/** 물 칸에만 둔다. 철판 4와 철봉 2를 쓴다. */
+export const PUMP_PLAN: BuildingPlan = {
+  id: 'pump',
+  name: '물 펌프',
+  kind: 'pump',
+  w: 1,
+  h: 1,
+  cost: [
+    { id: 'iron-plate', count: 4 },
+    { id: 'iron-rod', count: 2 },
+  ],
+}
+
+/** 가로 2, 세로 1. 철판 12, 강철 8, 톱니바퀴 4를 쓴다. */
+export const STEAM_PLAN: BuildingPlan = {
+  id: 'steam-generator',
+  name: '증기 발전기',
+  kind: 'steam-generator',
+  w: 2,
+  h: 1,
+  cost: [
+    { id: 'iron-plate', count: 12 },
+    { id: 'steel', count: 8 },
+    { id: 'gear', count: 4 },
   ],
 }
 
@@ -93,7 +175,49 @@ export const OUTPUT_PLAN: BuildingPlan = {
   cost: [{ id: 'iron-plate', count: 1 }],
 }
 
-export type BuildTool = 'miner' | 'chest' | 'conveyor' | 'assembler' | 'lab' | PortKind
+export type BuildTool =
+  | 'miner'
+  | 'powered-miner'
+  | 'chest'
+  | 'conveyor'
+  | 'pipe'
+  | 'power-line'
+  | 'assembler'
+  | 'lab'
+  | 'water-wheel'
+  | 'pump'
+  | 'steam-generator'
+  | PortKind
+
+export type LineTool = 'conveyor' | 'pipe' | 'power-line'
+
+export function isLineTool(tool: BuildTool): tool is LineTool {
+  return tool === 'conveyor' || tool === 'pipe' || tool === 'power-line'
+}
+
+export function isBuildTool(id: string): id is BuildTool {
+  return (
+    id === 'miner' ||
+    id === 'powered-miner' ||
+    id === 'chest' ||
+    id === 'conveyor' ||
+    id === 'pipe' ||
+    id === 'power-line' ||
+    id === 'assembler' ||
+    id === 'lab' ||
+    id === 'water-wheel' ||
+    id === 'pump' ||
+    id === 'steam-generator' ||
+    id === 'input' ||
+    id === 'output'
+  )
+}
+
+export function linePlan(tool: LineTool): BuildingPlan {
+  if (tool === 'pipe') return PIPE_PLAN
+  if (tool === 'power-line') return POWER_LINE_PLAN
+  return CONVEYOR_PLAN
+}
 
 export function isPortPlan(plan: BuildingPlan): plan is BuildingPlan & { id: PortKind } {
   return plan.id === 'input' || plan.id === 'output'
@@ -148,7 +272,7 @@ export function placementBlock(
   y: number,
 ): PlacementBlock {
   if (isPortPlan(plan)) return portBlock(world, storages, plan, x, y)
-  if (!footprintFree(world, x, y, plan.w, plan.h)) return 'occupied'
+  if (!footprintFree(world, x, y, plan.w, plan.h, plan.kind)) return 'occupied'
   return paymentBlock(world, storages, plan, x, y)
 }
 
@@ -198,7 +322,7 @@ export function commitPlacement(
 ): { world: World; storages: Record<string, Storage> } | null {
   if (isPortPlan(plan)) return null
   const payerId = fundingStorage(world, storages, plan, placement.x, placement.y)
-  if (!payerId || !footprintFree(world, placement.x, placement.y, plan.w, plan.h)) return null
+  if (!payerId || !footprintFree(world, placement.x, placement.y, plan.w, plan.h, plan.kind)) return null
   const storage = storages[payerId]
   const nextStorage = storage ? spend(storage, plan.cost) : null
   if (!nextStorage) return null
@@ -298,25 +422,35 @@ function inclusive(from: number, to: number, step: number, at: (value: number) =
   return exclusive(from, to + step, step, at)
 }
 
+/** 줄에서 실제로 놓을 칸. 앞칸에서 쓴 재료는 뒤 칸 계산에 반영한다. */
+export function planTileLine<T extends Placement>(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: T[],
+  plan: BuildingPlan,
+): (T & ConveyorTilePlan)[] {
+  let funds = storages
+  return tiles.map((tile) => {
+    if (!footprintFree(world, tile.x, tile.y, 1, 1, plan.kind)) return { ...tile, status: 'occupied' }
+    const payerId = fundingStorage(world, funds, plan, tile.x, tile.y)
+    if (!payerId) {
+      const status = fundableStructures(world, funds, plan).length > 0 ? 'range' : 'short'
+      return { ...tile, status }
+    }
+    const spent = spend(funds[payerId], plan.cost)
+    if (!spent) return { ...tile, status: 'short' }
+    funds = { ...funds, [payerId]: spent }
+    return { ...tile, status: 'place' }
+  })
+}
+
 /** 줄에서 실제로 놓을 칸. 앞칸에서 쓴 컨베이어는 뒤 칸 계산에 반영한다. */
 export function planConveyorLine<T extends Placement>(
   world: World,
   storages: Record<string, Storage>,
   tiles: T[],
 ): (T & ConveyorTilePlan)[] {
-  let funds = storages
-  return tiles.map((tile) => {
-    if (!footprintFree(world, tile.x, tile.y, 1, 1)) return { ...tile, status: 'occupied' }
-    const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
-    if (!payerId) {
-      const status = fundableStructures(world, funds, CONVEYOR_PLAN).length > 0 ? 'range' : 'short'
-      return { ...tile, status }
-    }
-    const spent = spend(funds[payerId], CONVEYOR_PLAN.cost)
-    if (!spent) return { ...tile, status: 'short' }
-    funds = { ...funds, [payerId]: spent }
-    return { ...tile, status: 'place' }
-  })
+  return planTileLine(world, storages, tiles, CONVEYOR_PLAN)
 }
 
 /** 빈 칸만 놓고, 칸마다 줄이 정한 방향을 따른다. 칸마다 반경 안의 저장소에서 컨베이어 1개를 뺀다. */
@@ -325,7 +459,48 @@ export function commitConveyorLine(
   storages: Record<string, Storage>,
   tiles: DirectedPlacement[],
 ): { world: World; storages: Record<string, Storage> } | null {
-  const planned = planConveyorLine(world, storages, tiles)
+  return commitTileLine(world, storages, tiles, CONVEYOR_PLAN, (nextTiles, structure, tile) => {
+    const placed: Structure = { ...structure, dir: tile.dir }
+    const index = tile.y * world.size + tile.x
+    nextTiles[index] = { ...nextTiles[index], structureId: placed.id, tree: false }
+    return placed
+  })
+}
+
+/** 빈 땅만 놓고, 칸마다 반경 안의 저장소에서 수도관 1개를 뺀다. */
+export function commitPipeLine(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: DirectedPlacement[],
+): { world: World; storages: Record<string, Storage> } | null {
+  return commitTileLine(world, storages, tiles, PIPE_PLAN, (nextTiles, structure, tile) => {
+    const index = tile.y * world.size + tile.x
+    nextTiles[index] = { ...nextTiles[index], structureId: structure.id, tree: false }
+    return structure
+  })
+}
+
+/** 땅, 컨베이어, 수도관 위에 겹쳐 놓고, 칸마다 동력선 1개를 뺀다. */
+export function commitPowerLine(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: DirectedPlacement[],
+): { world: World; storages: Record<string, Storage> } | null {
+  return commitTileLine(world, storages, tiles, POWER_LINE_PLAN, (nextTiles, structure, tile) => {
+    const index = tile.y * world.size + tile.x
+    nextTiles[index] = { ...nextTiles[index], powerLineId: structure.id, tree: false }
+    return structure
+  })
+}
+
+function commitTileLine(
+  world: World,
+  storages: Record<string, Storage>,
+  tiles: DirectedPlacement[],
+  plan: BuildingPlan,
+  place: (tiles: World['tiles'], structure: Structure, tile: DirectedPlacement) => Structure,
+): { world: World; storages: Record<string, Storage> } | null {
+  const planned = planTileLine(world, storages, tiles, plan)
   if (!planned.some((tile) => tile.status === 'place')) return null
 
   let funds = storages
@@ -334,23 +509,20 @@ export function commitConveyorLine(
 
   for (const tile of planned) {
     if (tile.status !== 'place') continue
-    const payerId = fundingStorage(world, funds, CONVEYOR_PLAN, tile.x, tile.y)
-    const spent = payerId ? spend(funds[payerId], CONVEYOR_PLAN.cost) : null
+    const payerId = fundingStorage(world, funds, plan, tile.x, tile.y)
+    const spent = payerId ? spend(funds[payerId], plan.cost) : null
     if (!payerId || !spent) continue
     funds = { ...funds, [payerId]: spent }
     const structure: Structure = {
-      id: `conveyor-${tile.x}-${tile.y}`,
-      kind: 'conveyor',
-      name: CONVEYOR_PLAN.name,
+      id: `${plan.kind}-${tile.x}-${tile.y}`,
+      kind: plan.kind,
+      name: plan.name,
       x: tile.x,
       y: tile.y,
       w: 1,
       h: 1,
-      dir: tile.dir,
     }
-    added.push(structure)
-    const index = tile.y * world.size + tile.x
-    nextTiles[index] = { ...nextTiles[index], structureId: structure.id, tree: false }
+    added.push(place(nextTiles, structure, tile))
   }
 
   if (added.length === 0) return null
@@ -397,14 +569,33 @@ function stampStructure(world: World, structure: Structure) {
   return tiles
 }
 
-function footprintFree(world: World, x: number, y: number, w: number, h: number) {
+function footprintFree(world: World, x: number, y: number, w: number, h: number, kind: StructureKind) {
   if (x < 0 || y < 0 || x + w > world.size || y + h > world.size) return false
   for (let dy = 0; dy < h; dy++) {
     for (let dx = 0; dx < w; dx++) {
-      if (world.tiles[(y + dy) * world.size + (x + dx)].structureId) return false
+      if (!tileAllows(world, x + dx, y + dy, kind)) return false
     }
   }
   return true
+}
+
+/**
+ * 물 칸에는 물레방아와 물 펌프만 놓는다.
+ * 동력선은 물 위에는 없고, 컨베이어·수도관·빈 땅 위에 겹친다.
+ */
+function tileAllows(world: World, x: number, y: number, kind: StructureKind) {
+  const tile = world.tiles[y * world.size + x]
+  if (!tile) return false
+  if (kind === 'power-line') {
+    if (tile.floor === 'water' || tile.powerLineId) return false
+    if (!tile.structureId) return true
+    const ground = world.structures.find((structure) => structure.id === tile.structureId)
+    return ground?.kind === 'conveyor' || ground?.kind === 'pipe'
+  }
+  if (tile.structureId) return false
+  if (kind === 'conveyor' || kind === 'pipe') return tile.floor !== 'water'
+  if (kind === 'water-wheel' || kind === 'pump') return tile.floor === 'water'
+  return tile.floor !== 'water' && !tile.powerLineId
 }
 
 function clamp(value: number, min: number, max: number) {

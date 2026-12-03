@@ -1,7 +1,7 @@
 import { BLOCK_LABEL, type BuildingPlan, type PlacementBlock } from '../game/build'
 import type { Direction } from '../game/world'
 import { AssemblerMark } from './AssemblerMark'
-import { ChestMark, PortMark } from './TileFace'
+import { ChestMark, PortMark, PumpMark, SteamMark, WaterWheelMark } from './TileFace'
 import { LabMark } from './LabMark'
 import { MinerMark } from './MinerMark'
 
@@ -42,6 +42,14 @@ export function PlacementGhost({ plan, left, top, width, height, block, facing }
         <AssemblerMark />
       ) : plan.kind === 'lab' ? (
         <LabMark />
+      ) : plan.kind === 'powered-miner' ? (
+        <MinerMark powered />
+      ) : plan.kind === 'water-wheel' ? (
+        <WaterWheelMark />
+      ) : plan.kind === 'pump' ? (
+        <PumpMark />
+      ) : plan.kind === 'steam-generator' ? (
+        <SteamMark />
       ) : (
         <MinerMark />
       )}

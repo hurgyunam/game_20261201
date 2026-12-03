@@ -8,13 +8,16 @@ import {
   type AssemblerState,
 } from './assembler'
 import { DEPOSIT_ITEM, ITEM_ORDER, type ItemId } from './items'
-import { advanceLabs, emptyLab, insertSample, type LabState } from './lab'
+import { advanceLab, emptyLab, insertSample, type LabState } from './lab'
+import { acceptCoal, emptySteam, stepPower, TICK_MS, type SteamState } from './power'
 import { addItem, releaseEmptyStashes, spend, type Storage } from './storage'
 import type { StartedGame } from './start'
 import { DIRECTION_STEP, oppositeDirection, structureAt, type Direction, type Structure, type World } from './world'
 
-/** 채굴 한 번의 간격. 출력기가 연결된 채굴기만 바닥을 1 줄인다. */
+/** 재래식 채굴 한 번의 간격. 동력 채굴기는 TICK_MS마다 1개를 캔다. */
 export const MINING_MS = 1000
+
+export { TICK_MS }
 
 export interface Shipment {
   itemId: ItemId
@@ -31,46 +34,47 @@ export interface LogisticsStep {
  * 출력기만 있어도 빈 칸에 항목 하나를 올린다. 화살표는 건물에서 나오는 방향이다.
  * 벨트 위 항목은 한 번에 한 칸 진행한다. 다음 칸이 없거나 차 있으면 그 자리에서 멈춘다.
  * 입력기가 받을 수 있으면 그 건물로 들어가고, 아니면 벨트에 남는다.
- * 연구소는 기초 연구 표본만 받는다. 들어간 뒤 1초가 지나면 연구 포인트가 1 오른다.
+ * 연구소는 기초 연구 표본만 받는다. 동력을 받은 뒤 1초가 지나면 연구 포인트가 1 오른다.
  * 상자·커맨드 센터에서는 보관함 순서의 마지막 종류부터 하나씩 꺼낸다.
  * 출력기가 여러 개면 더 위·더 왼쪽부터 작동한다.
+ * 벨트는 0.5초마다 한 칸 움직여, 동력 채굴기가 그 간격으로 항목을 실을 수 있다.
  */
 export function stepLogistics(state: StartedGame): LogisticsStep {
+  const clockMs = (state.clockMs ?? 0) + TICK_MS
+  const allowTraditional = clockMs % MINING_MS === 0
+  const sourceSteams = state.steams ?? {}
+  const power = stepPower(state.world, sourceSteams, TICK_MS)
+  const powered = power.powered
   const sourceLabs = state.labs ?? {}
-  const steppedLabs = advanceLabs(sourceLabs, MINING_MS)
+  const steppedLabs = advancePoweredLabs(sourceLabs, TICK_MS, powered)
   let labs = steppedLabs.labs
   let researchPoints = (state.researchPoints ?? 0) + steppedLabs.points
-  let assemblers = advanceAll(state.assemblers)
+  let assemblers = advanceAll(state.assemblers, powered)
   let storages = state.storages
   let world = state.world
+  let steams = power.steams
 
   const sourceBelt = state.belt ?? {}
-  const moved = moveBelt(world, storages, assemblers, labs, sourceBelt)
+  const moved = moveBelt(world, storages, assemblers, labs, steams, sourceBelt)
   const spawned = spawnOutputs(
     world,
     moved.storages,
     moved.assemblers,
     moved.labs,
+    moved.steams,
     moved.belt,
     researchPoints,
     state.completedResearch ?? [],
+    allowTraditional,
+    powered,
   )
   world = spawned.world
   storages = spawned.storages
-  assemblers = startReady(spawned.assemblers)
+  steams = spawned.steams
+  assemblers = startReady(spawned.assemblers, powered)
   labs = spawned.labs
   const released = releaseEmptyStashes(world, storages)
   const belt = spawned.belt
-  if (
-    released.world === state.world &&
-    released.storages === state.storages &&
-    assemblers === state.assemblers &&
-    labs === sourceLabs &&
-    researchPoints === (state.researchPoints ?? 0) &&
-    belt === sourceBelt
-  ) {
-    return { state, shipments: moved.shipments }
-  }
   return {
     state: {
       ...state,
@@ -79,6 +83,8 @@ export function stepLogistics(state: StartedGame): LogisticsStep {
       assemblers,
       labs,
       belt,
+      steams,
+      clockMs,
       researchPoints,
       completedResearch: state.completedResearch ?? [],
     },
@@ -86,11 +92,30 @@ export function stepLogistics(state: StartedGame): LogisticsStep {
   }
 }
 
-function advanceAll(assemblers: Record<string, AssemblerState>) {
+function advancePoweredLabs(labs: Record<string, LabState>, elapsedMs: number, powered: Set<string>) {
+  let next = labs
+  let points = 0
+  let changed = false
+  for (const [id, lab] of Object.entries(labs)) {
+    if (!powered.has(id)) continue
+    const stepped = advanceLab(lab, elapsedMs)
+    if (stepped.state === lab) continue
+    points += stepped.points
+    if (!changed) {
+      next = { ...labs }
+      changed = true
+    }
+    next[id] = stepped.state
+  }
+  return { labs: next, points }
+}
+
+function advanceAll(assemblers: Record<string, AssemblerState>, powered: Set<string>) {
   let next = assemblers
   let changed = false
   for (const [id, machine] of Object.entries(assemblers)) {
-    const stepped = advanceAssembler(machine, MINING_MS)
+    if (!powered.has(id)) continue
+    const stepped = advanceAssembler(machine, TICK_MS)
     if (stepped === machine) continue
     if (!changed) {
       next = { ...assemblers }
@@ -101,10 +126,11 @@ function advanceAll(assemblers: Record<string, AssemblerState>) {
   return next
 }
 
-function startReady(assemblers: Record<string, AssemblerState>) {
+function startReady(assemblers: Record<string, AssemblerState>, powered: Set<string>) {
   let next = assemblers
   let changed = false
   for (const [id, machine] of Object.entries(assemblers)) {
+    if (!powered.has(id)) continue
     const started = tryStartCraft(machine)
     if (started === machine) continue
     if (!changed) {
@@ -126,11 +152,15 @@ function offerFrom(
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
   port: Structure,
+  allowTraditional: boolean,
+  powered: Set<string>,
 ): Offer | null {
   const source = neighborStructure(world, port, port.portDir ? oppositeDirection(port.portDir) : null)
   if (!source) return null
 
-  if (source.kind === 'miner') {
+  if (source.kind === 'miner' && !allowTraditional) return null
+  if (source.kind === 'powered-miner' && !powered.has(source.id)) return null
+  if (source.kind === 'miner' || source.kind === 'powered-miner') {
     const spot = richestDeposit(world, source)
     const deposit = spot ? world.tiles[spot.index]?.deposit : null
     if (!spot || !deposit || deposit.amount <= 0) return null
@@ -190,11 +220,12 @@ function moveBelt(
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
   labs: Record<string, LabState>,
+  steams: Record<string, SteamState>,
   belt: Record<string, ItemId>,
 ) {
   const shipments: Shipment[] = []
   const occupied = Object.entries(belt).filter((entry): entry is [string, ItemId] => Boolean(entry[1]))
-  if (occupied.length === 0) return { belt, storages, assemblers, labs, shipments }
+  if (occupied.length === 0) return { belt, storages, assemblers, labs, steams, shipments }
 
   const structures = new Map(world.structures.map((structure) => [structure.id, structure]))
   const ordered = occupied
@@ -219,13 +250,14 @@ function moveBelt(
     const itemId = nextBelt[entry.id]
     if (!itemId) continue
     if (tile.port === 'input') {
-      const inserted = insertAt(world, storages, assemblers, labs, tile, itemId)
+      const inserted = insertAt(world, storages, assemblers, labs, steams, tile, itemId)
       if (inserted) {
         write()
         delete nextBelt[entry.id]
         storages = inserted.storages
         assemblers = inserted.assemblers
         labs = inserted.labs
+        steams = inserted.steams
         continue
       }
     }
@@ -236,11 +268,12 @@ function moveBelt(
     write()
     delete nextBelt[entry.id]
     if (next.port === 'input') {
-      const inserted = insertAt(world, storages, assemblers, labs, next, itemId)
+      const inserted = insertAt(world, storages, assemblers, labs, steams, next, itemId)
       if (inserted) {
         storages = inserted.storages
         assemblers = inserted.assemblers
         labs = inserted.labs
+        steams = inserted.steams
         shipments.push({
           itemId,
           tiles: [
@@ -269,7 +302,7 @@ function moveBelt(
     }
   }
 
-  return { belt: changed ? nextBelt : belt, storages, assemblers, labs, shipments }
+  return { belt: changed ? nextBelt : belt, storages, assemblers, labs, steams, shipments }
 }
 
 /** 출력기 칸이 비어 있으면 건물에서 항목 하나를 그 칸에 올린다. */
@@ -278,15 +311,18 @@ function spawnOutputs(
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
   labs: Record<string, LabState>,
+  steams: Record<string, SteamState>,
   belt: Record<string, ItemId>,
   researchPoints: number,
   completedResearch: string[],
+  allowTraditional: boolean,
+  powered: Set<string>,
 ) {
   let nextBelt = belt
   let changed = false
   for (const port of outputPorts(world)) {
     if (nextBelt[port.id]) continue
-    const offer = offerFrom(world, storages, assemblers, port)
+    const offer = offerFrom(world, storages, assemblers, port, allowTraditional, powered)
     if (!offer) continue
     const taken = offer.take({
       world,
@@ -294,6 +330,8 @@ function spawnOutputs(
       assemblers,
       labs,
       belt: nextBelt,
+      steams,
+      clockMs: 0,
       researchPoints,
       completedResearch,
     })
@@ -307,7 +345,7 @@ function spawnOutputs(
     }
     nextBelt[port.id] = offer.itemId
   }
-  return { world, storages, assemblers, labs, belt: changed ? nextBelt : belt }
+  return { world, storages, assemblers, labs, steams, belt: changed ? nextBelt : belt }
 }
 
 function flowDistance(world: World, structure: Structure) {
@@ -330,6 +368,7 @@ function insertAt(
   storages: Record<string, Storage>,
   assemblers: Record<string, AssemblerState>,
   labs: Record<string, LabState>,
+  steams: Record<string, SteamState>,
   port: Structure,
   itemId: ItemId,
 ) {
@@ -338,19 +377,24 @@ function insertAt(
   if (target.kind === 'chest' || target.kind === 'command-center') {
     const storage = storages[target.id]
     if (!storage) return null
-    return { storages: { ...storages, [target.id]: addItem(storage, itemId, 1) }, assemblers, labs }
+    return { storages: { ...storages, [target.id]: addItem(storage, itemId, 1) }, assemblers, labs, steams }
+  }
+  if (target.kind === 'steam-generator') {
+    if (itemId !== 'coal') return null
+    const current = steams[target.id] ?? emptySteam(target.id)
+    return { storages, assemblers, labs, steams: { ...steams, [target.id]: acceptCoal(current) } }
   }
   if (target.kind === 'lab') {
     const lab = labs[target.id] ?? emptyLab(target.id)
     const inserted = insertSample(lab, itemId)
     if (!inserted.accepted) return null
-    return { storages, assemblers, labs: { ...labs, [target.id]: inserted.state } }
+    return { storages, assemblers, labs: { ...labs, [target.id]: inserted.state }, steams }
   }
   if (target.kind !== 'assembler') return null
   const machine = assemblers[target.id] ?? emptyAssembler(target.id)
   const inserted = insertIncoming(machine, itemId, 1)
   if (inserted.accepted < 1) return null
-  return { storages, assemblers: { ...assemblers, [target.id]: inserted.state }, labs }
+  return { storages, assemblers: { ...assemblers, [target.id]: inserted.state }, labs, steams }
 }
 
 function neighborStructure(world: World, port: Structure, direction: Direction | null) {

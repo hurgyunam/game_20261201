@@ -7,12 +7,19 @@ import {
   LAB_PLAN,
   MINER_PLAN,
   OUTPUT_PLAN,
+  PIPE_PLAN,
+  POWERED_MINER_PLAN,
+  POWER_LINE_PLAN,
+  PUMP_PLAN,
+  STEAM_PLAN,
+  WATER_WHEEL_PLAN,
   type BuildCost,
+  type BuildingPlan,
 } from './build'
 import type { ItemId } from './items'
 import { addItem, canConstructNear, isItemStorage, type Storage } from './storage'
 import type { StartedGame } from './start'
-import { structureAt, type Structure, type World } from './world'
+import { powerLineAt, structureAt, type Structure, type StructureKind, type World } from './world'
 
 export interface DemolishOutcome {
   state: StartedGame
@@ -27,7 +34,7 @@ export interface DemolishOutcome {
  * 받을 보관함이 없으면 건물 왼쪽 위 칸에 임시 보관함을 둔다.
  */
 export function demolishAt(state: StartedGame, x: number, y: number): DemolishOutcome {
-  const structure = structureAt(state.world, x, y)
+  const structure = powerLineAt(state.world, x, y) ?? structureAt(state.world, x, y)
   if (!structure) return { state, removedId: null, notice: null }
   if (structure.kind === 'command-center') {
     return { state, removedId: null, notice: '커맨드 센터는 철거할 수 없습니다' }
@@ -48,6 +55,8 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
   delete labs[structure.id]
   const belt = { ...(state.belt ?? {}) }
   delete belt[structure.id]
+  const steams = { ...(state.steams ?? {}) }
+  delete steams[structure.id]
   const base = {
     ...state,
     world,
@@ -55,6 +64,7 @@ export function demolishAt(state: StartedGame, x: number, y: number): DemolishOu
     assemblers,
     labs,
     belt,
+    steams,
     researchPoints: state.researchPoints ?? 0,
     completedResearch: state.completedResearch ?? [],
   }
@@ -92,18 +102,7 @@ function refundOf(state: StartedGame, structure: Structure): BuildCost[] {
     counts[id] = (counts[id] ?? 0) + count
   }
 
-  const plan =
-    structure.kind === 'miner'
-      ? MINER_PLAN
-      : structure.kind === 'chest'
-        ? CHEST_PLAN
-        : structure.kind === 'conveyor'
-          ? CONVEYOR_PLAN
-          : structure.kind === 'assembler'
-            ? ASSEMBLER_PLAN
-            : structure.kind === 'lab'
-              ? LAB_PLAN
-              : null
+  const plan = planOf(structure.kind)
   if (plan) for (const item of plan.cost) add(item.id, item.count)
   if (structure.port === 'input') for (const item of INPUT_PLAN.cost) add(item.id, item.count)
   if (structure.port === 'output') for (const item of OUTPUT_PLAN.cost) add(item.id, item.count)
@@ -123,7 +122,41 @@ function refundOf(state: StartedGame, structure: Structure): BuildCost[] {
     if (lab && lab.held > 0) add('science-pack', lab.held)
   }
 
+  if (structure.kind === 'steam-generator') {
+    const steam = state.steams?.[structure.id]
+    if (steam) add('coal', steam.coal + (steam.burnMs !== null && steam.burnMs > 0 ? 1 : 0))
+  }
+
   return countList(counts)
+}
+
+function planOf(kind: StructureKind): BuildingPlan | null {
+  switch (kind) {
+    case 'miner':
+      return MINER_PLAN
+    case 'powered-miner':
+      return POWERED_MINER_PLAN
+    case 'chest':
+      return CHEST_PLAN
+    case 'conveyor':
+      return CONVEYOR_PLAN
+    case 'pipe':
+      return PIPE_PLAN
+    case 'power-line':
+      return POWER_LINE_PLAN
+    case 'assembler':
+      return ASSEMBLER_PLAN
+    case 'lab':
+      return LAB_PLAN
+    case 'water-wheel':
+      return WATER_WHEEL_PLAN
+    case 'pump':
+      return PUMP_PLAN
+    case 'steam-generator':
+      return STEAM_PLAN
+    default:
+      return null
+  }
 }
 
 function assemblerContents(machine: AssemblerState): BuildCost[] {
@@ -162,6 +195,15 @@ function nearestStorage(world: World, storages: Record<string, Storage>, structu
 }
 
 function eraseStructure(world: World, structure: Structure): World {
+  if (structure.kind === 'power-line') {
+    return {
+      ...world,
+      tiles: world.tiles.map((tile) =>
+        tile.powerLineId === structure.id ? { ...tile, powerLineId: null } : tile,
+      ),
+      structures: world.structures.filter((item) => item.id !== structure.id),
+    }
+  }
   return {
     ...world,
     tiles: world.tiles.map((tile) =>

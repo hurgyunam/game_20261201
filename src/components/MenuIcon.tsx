@@ -23,6 +23,56 @@ function paths(name: MenuIconName) {
           <circle cx="16" cy="8" r="2" fill="#f2b544" />
         </>
       )
+    case 'powered-miner':
+      return (
+        <>
+          <rect x="13" y="6" width="6" height="16" rx="1.5" fill="#8d98a3" />
+          <path d="M8 20h16l-2 6H10l-2-6z" fill="#d7dee6" />
+          <path d="M10 22h12" stroke="#5d6974" strokeWidth="1.2" />
+          <circle cx="16" cy="8" r="2" fill="#7ec8e3" />
+        </>
+      )
+    case 'pipe':
+      return (
+        <>
+          <rect x="2" y="12" width="28" height="8" rx="3" fill="#2f6f9a" />
+          <rect x="12" y="2" width="8" height="28" rx="3" fill="#3f8fd2" />
+          <circle cx="16" cy="16" r="2.4" fill="#d7eef8" />
+        </>
+      )
+    case 'power-line':
+      return (
+        <>
+          <rect x="4" y="14" width="24" height="4" rx="1" fill="#8a6238" />
+          <circle cx="16" cy="16" r="5" fill="#f2b544" />
+          <circle cx="16" cy="16" r="1.8" fill="#2a333b" />
+        </>
+      )
+    case 'water-wheel':
+      return (
+        <>
+          <circle cx="16" cy="16" r="10" fill="#6a4a2e" />
+          <circle cx="16" cy="16" r="6" fill="#c48645" />
+          <path d="M16 7v18M7 16h18" stroke="#f2e2c4" strokeWidth="1.6" />
+        </>
+      )
+    case 'pump':
+      return (
+        <>
+          <rect x="8" y="14" width="16" height="10" rx="2" fill="#5c6b73" />
+          <rect x="13" y="6" width="6" height="9" rx="1" fill="#d7dee6" />
+          <circle cx="22" cy="12" r="3" fill="#3f8fd2" />
+        </>
+      )
+    case 'steam-generator':
+      return (
+        <>
+          <rect x="3" y="12" width="16" height="12" rx="2" fill="#5c463c" />
+          <path d="M8 22c0-3 2-3 2-5 2 2 4 2 4 5a3 3 0 0 1-6 0z" fill="#f27a3a" />
+          <rect x="18" y="8" width="10" height="16" rx="2" fill="#7a6256" />
+          <circle cx="23" cy="16" r="2.4" fill="#f2b544" />
+        </>
+      )
     case 'furnace':
       return (
         <>

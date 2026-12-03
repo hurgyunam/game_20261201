@@ -5,7 +5,7 @@ export const WORLD_SIZE = 64
 
 const WORLD_SEED = 20261201
 
-export type Floor = 'grass' | 'dirt' | 'stone'
+export type Floor = 'grass' | 'dirt' | 'stone' | 'water'
 
 /** 돌 바닥 위에 깔린 매장. 돌, 석탄, 철광석, 구리광석, 석회석. */
 export type DepositKind = 'stone' | 'coal' | 'iron' | 'copper' | 'limestone'
@@ -16,7 +16,19 @@ export interface Deposit {
   amount: number
 }
 
-export type StructureKind = 'command-center' | 'chest' | 'miner' | 'conveyor' | 'assembler' | 'lab'
+export type StructureKind =
+  | 'command-center'
+  | 'chest'
+  | 'miner'
+  | 'powered-miner'
+  | 'conveyor'
+  | 'pipe'
+  | 'power-line'
+  | 'assembler'
+  | 'lab'
+  | 'water-wheel'
+  | 'pump'
+  | 'steam-generator'
 
 /** 컨베이어가 물건을 보내는 쪽. */
 export type Direction = 'north' | 'east' | 'south' | 'west'
@@ -75,6 +87,8 @@ export interface WorldTile {
   tree: boolean
   /** 이 칸을 차지한 건물. 여러 칸 건물은 칸마다 같은 id를 가진다. */
   structureId: string | null
+  /** 컨베이어·수도관 위를 지나는 동력선. 땅 칸의 건물과는 따로 둔다. */
+  powerLineId: string | null
 }
 
 export interface World {
@@ -114,9 +128,10 @@ export function createWorld(seed = WORLD_SEED): World {
       const height = fbm(x, y, seed)
       const moisture = fbm(x, y, seed + 101)
       let floor: Floor = 'grass'
-      if (height > 0.78) floor = 'stone'
+      if (height < 0.33) floor = 'water'
+      else if (height > 0.78) floor = 'stone'
       else if (moisture < 0.4) floor = 'dirt'
-      tiles[y * size + x] = { floor, deposit: null, tree: false, structureId: null }
+      tiles[y * size + x] = { floor, deposit: null, tree: false, structureId: null, powerLineId: null }
     }
   }
 
@@ -144,6 +159,14 @@ export function createWorld(seed = WORLD_SEED): World {
 export function structureAt(world: World, x: number, y: number): Structure | null {
   if (x < 0 || y < 0 || x >= world.size || y >= world.size) return null
   const id = world.tiles[y * world.size + x]?.structureId
+  if (!id) return null
+  return world.structures.find((item) => item.id === id) ?? null
+}
+
+/** 그 칸 위를 지나는 동력선. 컨베이어·수도관과 같이 있을 수 있다. */
+export function powerLineAt(world: World, x: number, y: number): Structure | null {
+  if (x < 0 || y < 0 || x >= world.size || y >= world.size) return null
+  const id = world.tiles[y * world.size + x]?.powerLineId
   if (!id) return null
   return world.structures.find((item) => item.id === id) ?? null
 }
@@ -200,6 +223,10 @@ function softenCamp(tiles: WorldTile[], size: number, cx: number, cy: number, se
         tile.tree = false
         continue
       }
+      if (tile.floor === 'water') {
+        tile.floor = hash01(x, y, seed + 6) > 0.72 ? 'dirt' : 'grass'
+        continue
+      }
       if (tile.floor === 'stone') {
         tile.floor = hash01(x, y, seed + 4) > 0.72 ? 'dirt' : 'grass'
       }
@@ -229,7 +256,7 @@ function plantTrees(tiles: WorldTile[], size: number, cx: number, cy: number, se
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const tile = tiles[y * size + x]
-      if (tile.deposit || tile.floor === 'stone') continue
+      if (tile.deposit || tile.floor === 'stone' || tile.floor === 'water') continue
       if (Math.hypot(x - cx, y - cy) <= 1.5) continue
       const woods = valueNoise(x, y, 3, seed + 51)
       if (woods <= 0.74 || hash01(x, y, seed + 9) <= 0.45) continue
@@ -245,7 +272,7 @@ function plantTrees(tiles: WorldTile[], size: number, cx: number, cy: number, se
     [3, 2],
   ] as const) {
     const tile = tiles[(cy + dy) * size + (cx + dx)]
-    if (tile.deposit || tile.floor === 'stone') continue
+    if (tile.deposit || tile.floor === 'stone' || tile.floor === 'water') continue
     tile.tree = true
   }
 }
