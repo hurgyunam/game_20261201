@@ -3,7 +3,9 @@ import { AdminPage } from './components/AdminPage'
 import { AssemblerPopup } from './components/AssemblerPopup'
 import { BottomNavigator } from './components/BottomNavigator'
 import { GameScreen, type BeltCargo } from './components/GameScreen'
+import { HomeScreen } from './components/HomeScreen'
 import { Hud } from './components/Hud'
+import { RecordSheet, type RecordMode } from './components/RecordSheet'
 import { StoragePopup } from './components/StoragePopup'
 import { emptyAssembler, selectAssemblerRecipe } from './game/assembler'
 import {
@@ -47,9 +49,10 @@ import {
   withBuiltInResearch,
   type ResearchDef,
 } from './game/research'
-import { keepSession, startGame } from './game/start'
+import { loadSlot, readIndex, saveAutosave, saveManualSlot, writeInterval, type SaveIndex, type SlotRef } from './game/save'
+import { keepSession, startGame, type StartedGame } from './game/start'
 import { releaseEmptyStashes } from './game/storage'
-import { initialCamera, turnDirection, type Direction } from './game/world'
+import { initialCamera, turnDirection, type Camera, type Direction } from './game/world'
 
 const STRUCTURE_PLANS = {
   miner: MINER_PLAN,
@@ -68,8 +71,11 @@ const STRUCTURE_PLANS = {
 const ASSEMBLER_BLOCKED = '들어온 재료를 둘 반경 5칸 안의 상자가 없습니다.'
 
 export default function App() {
-  const [game, setGame] = useState(startGame)
-  const [camera, setCamera] = useState(() => initialCamera(game.world))
+  const [game, setGame] = useState<StartedGame | null>(null)
+  const [camera, setCamera] = useState<Camera | null>(null)
+  const [index, setIndex] = useState<SaveIndex>(readIndex)
+  const [sheet, setSheet] = useState<RecordMode | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuTab>('build')
   const [openStorageId, setOpenStorageId] = useState<string | null>(null)
   const [selectedStorageId, setSelectedStorageId] = useState<string | null>(null)
@@ -84,14 +90,19 @@ export default function App() {
   const [catalog, setCatalog] = useState<ResearchDef[]>(() => withBuiltInResearch(loadResearch()))
   const [adminOpen, setAdminOpen] = useState(isAdminRequest)
   const shipped = useRef<Shipment[]>([])
-  const openStorage = openStorageId ? game.storages[openStorageId] : undefined
-  const openAssembler = openAssemblerId ? game.assemblers[openAssemblerId] : undefined
-  const craftStorage = selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
+  const live = useRef<{ game: StartedGame; camera: Camera } | null>(null)
+  live.current = game && camera ? { game, camera } : null
+  const playing = game !== null && camera !== null
+  const openStorage = game && openStorageId ? game.storages[openStorageId] : undefined
+  const openAssembler = game && openAssemblerId ? game.assemblers[openAssemblerId] : undefined
+  const craftStorage = game && selectedStorageId ? (game.storages[selectedStorageId] ?? null) : null
   const plan = buildTool && !isLineTool(buildTool) ? STRUCTURE_PLANS[buildTool] : null
 
   useEffect(() => {
+    if (!playing) return
     const timer = window.setInterval(() => {
       setGame((current) => {
+        if (!current) return current
         const next = stepLogistics(current)
         shipped.current = next.shipments
         return next.state
@@ -112,11 +123,35 @@ export default function App() {
       ])
     }, TICK_MS)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [playing])
+
+  useEffect(() => {
+    if (!playing || index.intervalMs <= 0) return
+    const timer = window.setInterval(() => {
+      const current = live.current
+      if (!current) return
+      const saved = saveAutosave(current.game, current.camera)
+      if (!saved) {
+        setNotice('자동 저장하지 못했습니다')
+        return
+      }
+      setIndex(readIndex())
+    }, index.intervalMs)
+    return () => window.clearInterval(timer)
+  }, [playing, index.intervalMs])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 1600)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   useEffect(() => {
     const syncAdmin = () => setAdminOpen(isAdminRequest())
-    const syncCatalog = () => setCatalog(withBuiltInResearch(loadResearch()))
+    const syncCatalog = () => {
+      setCatalog(withBuiltInResearch(loadResearch()))
+      setIndex(readIndex())
+    }
     window.addEventListener('hashchange', syncAdmin)
     window.addEventListener('popstate', syncAdmin)
     window.addEventListener('storage', syncCatalog)
@@ -172,6 +207,7 @@ export default function App() {
     if (!assemblerId) return
     let blocked = false
     setGame((current) => {
+      if (!current) return current
       const next = selectAssemblerRecipe(
         current.world,
         current.storages,
@@ -188,6 +224,7 @@ export default function App() {
 
   function completeResearch(id: string) {
     setGame((current) => {
+      if (!current) return current
       const completed = finishResearch(catalog, current.completedResearch ?? [], current.researchPoints ?? 0, id)
       if (!completed) return current
       return {
@@ -216,7 +253,7 @@ export default function App() {
 
   function craftRecipe(recipe: Recipe) {
     setGame((current) => {
-      if (!selectedStorageId) return current
+      if (!current || !selectedStorageId) return current
       const storage = current.storages[selectedStorageId]
       if (!storage) return current
       const next = craft(storage, recipe)
@@ -240,11 +277,13 @@ export default function App() {
   }
 
   function demolishTile(x: number, y: number) {
+    if (!game) return
     const preview = demolishAt(game, x, y)
     setDemolishNote(preview.notice)
     if (!preview.removedId) return
     const removedId = preview.removedId
     setGame((current) => {
+      if (!current) return current
       const next = demolishAt(current, x, y)
       return next.removedId ? next.state : current
     })
@@ -255,6 +294,7 @@ export default function App() {
   }
 
   function selectBuild(tool: BuildTool) {
+    if (!game || !camera) return
     setOpenStorageId(null)
     setOpenAssemblerId(null)
     setAssemblerAlert(null)
@@ -276,7 +316,7 @@ export default function App() {
   }
 
   function movePlacement(x: number, y: number) {
-    if (!plan) return
+    if (!plan || !game) return
     setPlacement((current) =>
       current ? clampPlacement(x, y, game.world.size, plan.w, plan.h) : current,
     )
@@ -288,6 +328,7 @@ export default function App() {
     const currentPlacement = placement
     const currentFacing = facing
     setGame((current) => {
+      if (!current) return current
       if (isPortPlan(currentPlan)) {
         const next = commitPort(current.world, current.storages, currentPlan, currentPlacement, currentFacing)
         if (!next) return current
@@ -320,6 +361,7 @@ export default function App() {
 
   function placeLine(tiles: DirectedPlacement[]) {
     setGame((current) => {
+      if (!current) return current
       const next =
         buildTool === 'pipe'
           ? commitPipeLine(current.world, current.storages, tiles)
@@ -329,6 +371,61 @@ export default function App() {
       if (!next) return current
       return keepSession(current, next)
     })
+  }
+
+  function enterGame(next: StartedGame, nextCamera: Camera) {
+    setGame(next)
+    setCamera(nextCamera)
+    setMenu('build')
+    setOpenStorageId(null)
+    setSelectedStorageId(null)
+    setBuildTool(null)
+    setPlacement(null)
+    setFacing('north')
+    setOpenAssemblerId(null)
+    setAssemblerAlert(null)
+    setDemolishing(false)
+    setDemolishNote(null)
+    setCargo([])
+    setSheet(null)
+  }
+
+  function startNew() {
+    const next = startGame()
+    enterGame(next, initialCamera(next.world))
+  }
+
+  function openSheet(mode: RecordMode) {
+    setIndex(readIndex())
+    setSheet(mode)
+  }
+
+  function saveTo(slot: number) {
+    if (!game || !camera) return
+    const saved = saveManualSlot(slot, game, camera)
+    setIndex(readIndex())
+    setNotice(saved ? '저장했습니다' : '저장하지 못했습니다')
+    if (saved) setSheet(null)
+  }
+
+  function loadFrom(ref: SlotRef) {
+    const slot = loadSlot(ref)
+    if (!slot) {
+      setIndex(readIndex())
+      setNotice('기록을 읽지 못했습니다')
+      return
+    }
+    enterGame(slot.game, slot.camera)
+    setNotice('이어했습니다')
+  }
+
+  function changeInterval(ms: SaveIndex['intervalMs']) {
+    const saved = writeInterval(ms)
+    if (!saved) {
+      setNotice('설정을 저장하지 못했습니다')
+      return
+    }
+    setIndex(readIndex())
   }
 
   if (adminOpen) {
@@ -348,61 +445,93 @@ export default function App() {
   return (
     <div className="stage">
       <div className="phone">
-        <Hud researchPoints={game.researchPoints ?? 0} />
-        <GameScreen
-          world={game.world}
-          storages={game.storages}
-          camera={camera}
-          plan={plan}
-          placement={placement}
-          facing={plan && isPortPlan(plan) ? facing : null}
-          lineTool={buildTool && isLineTool(buildTool) ? buildTool : null}
-          demolishing={demolishing}
-          demolishNote={demolishNote}
-          onToggleDemolish={toggleDemolish}
-          onDemolish={demolishTile}
-          onCameraChange={setCamera}
-          onOpenStorage={openStorageBox}
-          onOpenAssembler={openAssemblerBox}
-          onMovePlacement={movePlacement}
-          onConfirmPlacement={confirmPlacement}
-          onRotatePlacement={() => setFacing((current) => turnDirection(current))}
-          onCancelPlacement={() => {
-            setBuildTool(null)
-            setPlacement(null)
-          }}
-          onPlaceLine={placeLine}
-          cargo={cargo}
-          belt={game.belt ?? {}}
-          batteries={game.batteries ?? {}}
-        />
-        <BottomNavigator
-          tab={menu}
-          onTabChange={setMenu}
-          world={game.world}
-          camera={camera}
-          buildTool={buildTool}
-          onSelectBuild={selectBuild}
-          craftStorage={craftStorage}
-          onCraft={craftRecipe}
-          researchPoints={game.researchPoints ?? 0}
-          catalog={catalog}
-          completedResearch={game.completedResearch ?? []}
-          onCompleteResearch={completeResearch}
-          onOpenAdmin={openAdmin}
-          batteries={game.batteries ?? {}}
-        />
-        {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
-        {openAssembler && (
-          <AssemblerPopup
-            machine={openAssembler}
-            alert={assemblerAlert}
-            onSelect={chooseAssemblerRecipe}
-            onClose={() => {
-              setOpenAssemblerId(null)
-              setAssemblerAlert(null)
-            }}
+        {game && camera ? (
+          <>
+            <Hud
+              researchPoints={game.researchPoints ?? 0}
+              onSave={() => openSheet('save')}
+              onSettings={() => openSheet('settings')}
+            />
+            <GameScreen
+              world={game.world}
+              storages={game.storages}
+              camera={camera}
+              plan={plan}
+              placement={placement}
+              facing={plan && isPortPlan(plan) ? facing : null}
+              lineTool={buildTool && isLineTool(buildTool) ? buildTool : null}
+              demolishing={demolishing}
+              demolishNote={demolishNote}
+              onToggleDemolish={toggleDemolish}
+              onDemolish={demolishTile}
+              onCameraChange={setCamera}
+              onOpenStorage={openStorageBox}
+              onOpenAssembler={openAssemblerBox}
+              onMovePlacement={movePlacement}
+              onConfirmPlacement={confirmPlacement}
+              onRotatePlacement={() => setFacing((current) => turnDirection(current))}
+              onCancelPlacement={() => {
+                setBuildTool(null)
+                setPlacement(null)
+              }}
+              onPlaceLine={placeLine}
+              cargo={cargo}
+              belt={game.belt ?? {}}
+              batteries={game.batteries ?? {}}
+            />
+            <BottomNavigator
+              tab={menu}
+              onTabChange={setMenu}
+              world={game.world}
+              camera={camera}
+              buildTool={buildTool}
+              onSelectBuild={selectBuild}
+              craftStorage={craftStorage}
+              onCraft={craftRecipe}
+              researchPoints={game.researchPoints ?? 0}
+              catalog={catalog}
+              completedResearch={game.completedResearch ?? []}
+              onCompleteResearch={completeResearch}
+              onOpenAdmin={openAdmin}
+              batteries={game.batteries ?? {}}
+            />
+            {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
+            {openAssembler && (
+              <AssemblerPopup
+                machine={openAssembler}
+                alert={assemblerAlert}
+                onSelect={chooseAssemblerRecipe}
+                onClose={() => {
+                  setOpenAssemblerId(null)
+                  setAssemblerAlert(null)
+                }}
+              />
+            )}
+          </>
+        ) : (
+          <HomeScreen
+            onNew={startNew}
+            onContinue={() => openSheet('load')}
+            onSettings={() => openSheet('settings')}
           />
+        )}
+        {sheet && (
+          <RecordSheet
+            mode={sheet}
+            index={index}
+            playing={playing}
+            onClose={() => setSheet(null)}
+            onSave={saveTo}
+            onLoad={loadFrom}
+            onInterval={changeInterval}
+            onNew={startNew}
+            onMode={openSheet}
+          />
+        )}
+        {notice && (
+          <p className="save-toast" role="status">
+            {notice}
+          </p>
         )}
       </div>
     </div>
