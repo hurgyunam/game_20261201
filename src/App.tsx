@@ -36,6 +36,9 @@ import {
 } from './game/build'
 import { craft, type Recipe } from './game/craft'
 import { demolishAt } from './game/demolish'
+import { harvestTree } from './game/harvest'
+import { describeGround, treeNote, type GroundNote } from './game/inspect'
+import { ITEM_LABEL, WOOD_PER_TREE } from './game/items'
 import { emptyLab } from './game/lab'
 import { TICK_MS, stepLogistics, type Shipment } from './game/logistics'
 import { emptyBattery, emptySteam } from './game/power'
@@ -86,6 +89,7 @@ export default function App() {
   const [assemblerAlert, setAssemblerAlert] = useState<string | null>(null)
   const [demolishing, setDemolishing] = useState(false)
   const [demolishNote, setDemolishNote] = useState<string | null>(null)
+  const [groundNote, setGroundNote] = useState<GroundNote | null>(null)
   const [cargo, setCargo] = useState<BeltCargo[]>([])
   const [catalog, setCatalog] = useState<ResearchDef[]>(() => withBuiltInResearch(loadResearch()))
   const [adminOpen, setAdminOpen] = useState(isAdminRequest)
@@ -276,6 +280,22 @@ export default function App() {
     setDemolishing((current) => !current)
   }
 
+  function touchTile(x: number, y: number) {
+    if (!game) return
+    const harvested = harvestTree(game, x, y)
+    if (harvested.gained > 0) {
+      setGame((current) => {
+        if (!current) return current
+        const next = harvestTree(current, x, y)
+        return next.gained > 0 ? next.state : current
+      })
+      setGroundNote(treeNote())
+      setNotice(`+ ${ITEM_LABEL.wood} ${WOOD_PER_TREE}`)
+      return
+    }
+    setGroundNote(describeGround(game.world, x, y))
+  }
+
   function demolishTile(x: number, y: number) {
     if (!game) return
     const preview = demolishAt(game, x, y)
@@ -386,6 +406,7 @@ export default function App() {
     setAssemblerAlert(null)
     setDemolishing(false)
     setDemolishNote(null)
+    setGroundNote(null)
     setCargo([])
     setSheet(null)
   }
@@ -464,6 +485,7 @@ export default function App() {
               demolishNote={demolishNote}
               onToggleDemolish={toggleDemolish}
               onDemolish={demolishTile}
+              onTouchTile={touchTile}
               onCameraChange={setCamera}
               onOpenStorage={openStorageBox}
               onOpenAssembler={openAssemblerBox}
@@ -481,7 +503,10 @@ export default function App() {
             />
             <BottomNavigator
               tab={menu}
-              onTabChange={setMenu}
+              onTabChange={(tab) => {
+                setGroundNote(null)
+                setMenu(tab)
+              }}
               world={game.world}
               camera={camera}
               buildTool={buildTool}
@@ -494,6 +519,7 @@ export default function App() {
               onCompleteResearch={completeResearch}
               onOpenAdmin={openAdmin}
               batteries={game.batteries ?? {}}
+              groundNote={groundNote}
             />
             {openStorage && <StoragePopup storage={openStorage} onClose={() => setOpenStorageId(null)} />}
             {openAssembler && (

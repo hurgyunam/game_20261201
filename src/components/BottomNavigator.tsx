@@ -5,6 +5,7 @@ import type { BatteryState } from '../game/power'
 import type { Camera, World } from '../game/world'
 import type { Recipe } from '../game/craft'
 import type { ResearchDef } from '../game/research'
+import type { GroundNote } from '../game/inspect'
 import type { Storage } from '../game/storage'
 import { BuildMenu } from './BuildMenu'
 import { CraftMenu } from './CraftMenu'
@@ -26,6 +27,7 @@ interface BottomNavigatorProps {
   onCompleteResearch: (id: string) => void
   onOpenAdmin: () => void
   batteries: Record<string, BatteryState>
+  groundNote: GroundNote | null
 }
 
 export function BottomNavigator({
@@ -43,6 +45,7 @@ export function BottomNavigator({
   onCompleteResearch,
   onOpenAdmin,
   batteries,
+  groundNote,
 }: BottomNavigatorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
@@ -63,21 +66,31 @@ export function BottomNavigator({
         id="menu-panel"
         className="menu-panel"
         role="tabpanel"
-        aria-labelledby={`menu-tab-${tab}`}
+        aria-labelledby={groundNote ? undefined : `menu-tab-${tab}`}
+        aria-label={groundNote ? groundNote.title : undefined}
       >
-        {tab === 'build' && (
-          <BuildMenu selected={buildTool} completedResearch={completedResearch} onSelect={onSelectBuild} />
-        )}
-        {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
-        {tab === 'map' && <MapMenu world={world} camera={camera} batteries={batteries} />}
-        {tab === 'research' && (
-          <ResearchMenu
-            points={researchPoints}
-            catalog={catalog}
-            completed={completedResearch}
-            onComplete={onCompleteResearch}
-            onOpenAdmin={onOpenAdmin}
-          />
+        {groundNote ? (
+          <div className="inspect-panel">
+            <h2>{groundNote.title}</h2>
+            <p>{groundNote.body}</p>
+          </div>
+        ) : (
+          <>
+            {tab === 'build' && (
+              <BuildMenu selected={buildTool} completedResearch={completedResearch} onSelect={onSelectBuild} />
+            )}
+            {tab === 'craft' && <CraftMenu storage={craftStorage} onCraft={onCraft} />}
+            {tab === 'map' && <MapMenu world={world} camera={camera} batteries={batteries} />}
+            {tab === 'research' && (
+              <ResearchMenu
+                points={researchPoints}
+                catalog={catalog}
+                completed={completedResearch}
+                onComplete={onCompleteResearch}
+                onOpenAdmin={onOpenAdmin}
+              />
+            )}
+          </>
         )}
       </div>
       <div className="tab-bar" role="tablist" onKeyDown={moveTab} style={{ gridTemplateColumns: `repeat(${MENU_TABS.length}, minmax(0, 1fr))` }}>

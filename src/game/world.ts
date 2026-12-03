@@ -78,7 +78,7 @@ export interface Structure {
   port?: PortKind
   /** 입력기는 넣을 건물 쪽. 출력기는 건물에서 물건이 나오는 쪽. */
   portDir?: Direction
-  /** 철거로 생긴 임시 보관함. 안이 비면 칸과 함께 사라진다. */
+  /** 받을 보관함이 없을 때 생긴 임시 보관함. 안이 비면 칸과 함께 사라진다. */
   temporary?: boolean
 }
 

@@ -43,6 +43,7 @@ interface GameScreenProps {
   demolishNote: string | null
   onToggleDemolish: () => void
   onDemolish: (x: number, y: number) => void
+  onTouchTile: (x: number, y: number) => void
   onCameraChange: (camera: Camera) => void
   onOpenStorage: (storageId: string) => void
   onOpenAssembler: (assemblerId: string) => void
@@ -83,6 +84,7 @@ export function GameScreen({
   demolishNote,
   onToggleDemolish,
   onDemolish,
+  onTouchTile,
   onCameraChange,
   onOpenStorage,
   onOpenAssembler,
@@ -238,6 +240,10 @@ export function GameScreen({
       if (placement && plan) return
       if (drag.assemblerId) onOpenAssembler(drag.assemblerId)
       else if (drag.storageId) onOpenStorage(drag.storageId)
+      else {
+        const tile = tileAt(event, drag.origin)
+        if (tile) onTouchTile(tile.x, tile.y)
+      }
       return
     }
 

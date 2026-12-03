@@ -177,14 +177,18 @@ function assemblerContents(machine: AssemblerState): BuildCost[] {
   return countList(counts)
 }
 
-/** 자기 자신은 빼고, 중심 사이 유클리드 거리가 반경 안인 보관함 중 가장 가까운 것. */
-function nearestStorage(world: World, storages: Record<string, Storage>, structure: Structure) {
-  const ax = structure.x + structure.w / 2
-  const ay = structure.y + structure.h / 2
+/** 중심 (ax, ay)에서 반경 5칸 안의 보관함 중 가장 가까운 것. 거리가 같으면 더 위, 그다음 더 왼쪽. */
+export function nearestItemStorage(
+  world: World,
+  storages: Record<string, Storage>,
+  ax: number,
+  ay: number,
+  excludeId?: string,
+) {
   let best: { structure: Structure; dist: number } | null = null
 
   for (const other of world.structures) {
-    if (other.id === structure.id || !isItemStorage(other.kind) || !storages[other.id]) continue
+    if (other.id === excludeId || !isItemStorage(other.kind) || !storages[other.id]) continue
     const dx = ax - (other.x + other.w / 2)
     const dy = ay - (other.y + other.h / 2)
     if (!canConstructNear(dx, dy)) continue
@@ -198,6 +202,16 @@ function nearestStorage(world: World, storages: Record<string, Storage>, structu
   }
 
   return best?.structure ?? null
+}
+
+function nearestStorage(world: World, storages: Record<string, Storage>, structure: Structure) {
+  return nearestItemStorage(
+    world,
+    storages,
+    structure.x + structure.w / 2,
+    structure.y + structure.h / 2,
+    structure.id,
+  )
 }
 
 function eraseStructure(world: World, structure: Structure): World {
@@ -219,7 +233,7 @@ function eraseStructure(world: World, structure: Structure): World {
   }
 }
 
-function placeStash(world: World, x: number, y: number, items: BuildCost[]) {
+export function placeStash(world: World, x: number, y: number, items: BuildCost[]) {
   const id = stashId(world, x, y)
   const structure: Structure = {
     id,
